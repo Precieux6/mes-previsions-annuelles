@@ -1,11 +1,12 @@
-// Document de 38 pages : 36 pages précédentes + 2 pages de cycles personnels.
+// Document de 40 pages : couverture, grandes tendances, page centrale (thème natal + transits), thèmes,
+// cycles personnels, révélation, profil sacré & synthèse du signe (2 pages), anges, conseils & synthèse, 24 pages mensuelles.
 // Chaque page a une hauteur fixe : un débordement fait échouer la génération.
 import puppeteer from 'puppeteer-core';
 import { PDFDocument } from 'pdf-lib';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 
-export const NB_PAGES = 38;
+export const NB_PAGES = 40;
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
   'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -15,12 +16,46 @@ export interface MoisDonnees {
   ciel: string; tonalite: string; tendances: Record<string, string[]>; conseils: Conseil[];
 }
 export interface AnneeUniverselle { maitre: number; reduit: number }
+export interface ProfilSpirituelPDF {
+  jour_semaine: string;
+  archange: string;
+  archange_periode?: { nom: string; debut: string; fin: string } | null;
+  planete_regente?: string | null;
+  divinite_protectrice?: string | null;
+  couleurs_chance?: string[];
+  animal_porte_bonheur?: string | null;
+  psaume?: string | null;
+  interdictions?: string[];
+  metiers_recommandes?: string[];
+  vigilances_sante?: string | null;
+  chemin_de_vie?: number;
+  signe_medji?: {
+    numero: string;
+    nom: string;
+    titre: string;
+    prophetie: string;
+    conseil_2027: string;
+  };
+}
+
+export interface SyntheseSignePDF {
+  signe: string;
+  id: string;
+  domaines: Record<string, string[]>;
+}
+
 export interface Profil {
   nom: string; mode: 'date' | 'nom'; signe: string | null; libelle_cycle: 'personnel' | 'universel';
   annee_personnelle: number; annee_personnelle_maitre: number; annee_universelle: AnneeUniverselle;
   nombre_expression: number; nombre_ame: number; nombre_intime: number;
+  spirituel?: ProfilSpirituelPDF;
 }
-export interface Rapport { profil: Profil; revelation: string[]; mois: MoisDonnees[] }
+export interface Rapport {
+  profil: Profil;
+  revelation: string[];
+  synthese_signe?: SyntheseSignePDF | null;
+  mois: MoisDonnees[];
+}
 export interface Transit { planete: string; signe: string; degre: number; retrograde: boolean }
 
 export interface ContenuCommun {
@@ -42,6 +77,7 @@ export interface DonneesPDF {
   dateNaissance: string | null;
   commun: ContenuCommun;
   transits: Record<string, Transit>;
+  transitsNatals?: Record<string, Transit>;
 }
 
 type Item = { k: 's' | 'p' | 'c'; t: string };
@@ -134,10 +170,21 @@ function itemsThematiques(th: ContenuCommun['thematiques']): Item[] {
 function pageCentrale(d: DonneesPDF, n: number): string {
   const p = d.rapport.profil;
   if (p.mode === 'date') {
-    const lignes = Object.values(d.transits).map((t) =>
-      `<tr><td>${esc(t.planete)}</td><td>${esc(t.signe)}</td><td>${t.degre.toFixed(2)}°</td><td>${t.retrograde ? 'Rétrograde' : 'Direct'}</td></tr>`).join('');
-    return page(`<h2>Transits de référence (1er janvier 2027)</h2>
-      <table><tr><th>Planète</th><th>Signe</th><th>Degré</th><th>Mouvement</th></tr>${lignes}</table>${pied(n)}`);
+    const tableau = (donnees: Record<string, Transit>) =>
+      Object.values(donnees)
+        .map(
+          (t) =>
+            `<tr><td>${esc(t.planete)}</td><td>${esc(t.signe)}</td><td>${t.degre.toFixed(2)}°</td><td>${t.retrograde ? 'Rétrograde' : 'Direct'}</td></tr>`
+        )
+        .join('');
+    const natals = d.transitsNatals && Object.keys(d.transitsNatals).length > 0
+      ? `<h3>Votre thème natal (${esc(d.dateNaissance ?? '')})</h3>
+         <table><tr><th>Astre</th><th>Signe</th><th>Degré</th><th>Mouvement</th></tr>${tableau(d.transitsNatals)}</table>`
+      : '';
+    return page(`<h2>Repères astronomiques personnels &amp; 2027</h2>
+      ${natals}
+      <h3>Transits majeurs de référence (1er janvier 2027)</h3>
+      <table><tr><th>Planète</th><th>Signe</th><th>Degré</th><th>Mouvement</th></tr>${tableau(d.transits)}</table>${pied(n)}`);
   }
   const lignes: Array<[string, string | number]> = [
     ["Nombre d'expression (prénoms et nom)", p.nombre_expression],
@@ -149,6 +196,59 @@ function pageCentrale(d: DonneesPDF, n: number): string {
   return page(`<h2>Les nombres de votre nom</h2>
     <p>Ce profil s'appuie uniquement sur vos prénoms et votre nom complets.</p>
     <table><tr><th>Repère</th><th>Nombre</th></tr>${t}</table>${pied(n)}`);
+}
+
+function itemsProfilEtSigne(d: DonneesPDF): Item[] {
+  const p = d.rapport.profil;
+  const sp = p.spirituel;
+  const syn = d.rapport.synthese_signe;
+  const it: Item[] = [];
+
+  if (p.mode === 'date' && sp) {
+    const archanges = sp.archange_periode
+      ? `${sp.archange} (jour de naissance : ${sp.jour_semaine}) & ${sp.archange_periode.nom} (période)`
+      : `${sp.archange} (jour de naissance : ${sp.jour_semaine})`;
+    it.push({ k: 's', t: `Identité sacrée & Double influence` });
+    it.push({ k: 'c', t: `Archanges régents : ${archanges}` });
+    if (sp.planete_regente) it.push({ k: 'c', t: `Planète régente : ${sp.planete_regente}` });
+    if (sp.divinite_protectrice) it.push({ k: 'c', t: `Force protectrice : ${sp.divinite_protectrice}` });
+    if (sp.psaume) it.push({ k: 'c', t: `Psaume d'autorité : ${sp.psaume}` });
+    if (sp.couleurs_chance?.length) it.push({ k: 'c', t: `Couleurs de chance : ${sp.couleurs_chance.join(', ')}` });
+    if (sp.animal_porte_bonheur) it.push({ k: 'c', t: `Animal allié : ${sp.animal_porte_bonheur}` });
+    if (sp.chemin_de_vie) it.push({ k: 'c', t: `Chemin de vie numérologique : ${sp.chemin_de_vie}` });
+    if (sp.vigilances_sante) it.push({ k: 'p', t: `Vigilances : ${sp.vigilances_sante}` });
+
+    if (sp.signe_medji) {
+      it.push({ k: 's', t: `Géomancie Fâ : ${sp.signe_medji.nom} (« ${sp.signe_medji.titre} »)` });
+      if (sp.signe_medji.prophetie) it.push({ k: 'p', t: sp.signe_medji.prophetie.slice(0, 750) });
+      if (sp.signe_medji.conseil_2027) it.push({ k: 'p', t: `Guidance 2027 : ${sp.signe_medji.conseil_2027}` });
+    }
+    if (sp.interdictions?.length) {
+      it.push({ k: 's', t: 'Interdictions & précautions' });
+      sp.interdictions.slice(0, 6).forEach((x) => it.push({ k: 'c', t: `• ${x}` }));
+    }
+    if (syn?.domaines) {
+      it.push({ k: 's', t: `Synthèse annuelle du signe ${syn.signe}` });
+      const labels: Array<[string, string]> = [
+        ['finances', 'Finances'], ['sante', 'Santé'], ['amour_famille', 'Amour & famille'],
+        ['vie_sociale', 'Vie sociale'], ['travail', 'Travail'],
+      ];
+      for (const [k, l] of labels) {
+        const phrases = syn.domaines[k] ?? [];
+        if (phrases.length) it.push({ k: 'p', t: `${l} : ${phrases.join(' ')}` });
+      }
+    }
+    return it;
+  }
+
+  it.push({ k: 's', t: `Votre empreinte numérologique en 2027` });
+  it.push({ k: 'c', t: `Nombre d'expression : ${p.nombre_expression} · Élan de l'âme : ${p.nombre_ame} · Nombre intime : ${p.nombre_intime}` });
+  it.push({ k: 'c', t: `Cycle universel 2027 : ${libelleDouble(p.annee_universelle.maitre, p.annee_universelle.reduit)}` });
+  for (const axe of d.commun.grandes.axes) {
+    it.push({ k: 's', t: axe.domaine });
+    axe.points.forEach((pt) => it.push({ k: 'p', t: pt }));
+  }
+  return it;
 }
 
 function pagesMois(m: MoisDonnees, n: number): string[] {
@@ -172,7 +272,7 @@ function pagesMois(m: MoisDonnees, n: number): string[] {
 }
 
 /** Assemble le document. Plan : 1 couverture, 3 grandes tendances, 1 page centrale, 3 thèmes,
- *  2 cycles personnels, 1 révélation, 2 anges, 1 conseils et synthèse, puis 24 pages mensuelles = 38. */
+ *  2 cycles personnels, 1 révélation, 2 profil sacré & synthèse signe, 2 anges, 1 conseils et synthèse, puis 24 pages mensuelles = 40. */
 export function construireHtml(d: DonneesPDF): string {
   const pages: string[] = [couverture(d)];
   let n = 2;
@@ -185,6 +285,12 @@ export function construireHtml(d: DonneesPDF): string {
     d.commun.cycles.map((t) => ({ k: 'p' as const, t })), 2, n));
   ajouter(sectionEnPages('Votre révélation annuelle 2027',
     d.rapport.revelation.map((t) => ({ k: 'p' as const, t })), 1, n));
+  ajouter(sectionEnPages(
+    d.rapport.profil.mode === 'date' ? 'Profil sacré & Synthèse du signe' : 'Signature vibratoire & Axes 2027',
+    itemsProfilEtSigne(d),
+    2,
+    n
+  ));
   ajouter(sectionEnPages("Les anges de l'année 2027", d.commun.anges.map((t) => ({ k: 'c' as const, t })), 2, n));
   const fin: Item[] = [{ k: 's', t: 'Conseils généraux' }, ...d.commun.conseils_generaux.map((t, i) => ({ k: 'c' as const, t: `${i + 1}. ${t}` })),
     { k: 's', t: 'Synthèse et orientations' }, ...d.commun.synthese.map((t) => ({ k: 'p' as const, t }))];

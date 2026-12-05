@@ -15,6 +15,16 @@ export interface DonneesRecu {
   dateEmission: Date; numeroTransaction: string; baseUrl: string;
 }
 
+/** Normalise les espaces insécables et caractères hors WinAnsi pour StandardFonts.Helvetica. */
+function winAnsiSafe(texte: string): string {
+  return texte
+    .replace(/[\u202f\u00a0]/g, ' ')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[^\x20-\xFF]/g, '');
+}
+
 export async function genererRecu(d: DonneesRecu): Promise<{ pdf: Buffer; code: string }> {
   const code = codeVerification(d.reference);
   const qrPng = await QRCode.toBuffer(`${d.baseUrl}/verifier?code=${code}`, { width: 220, margin: 1 });
@@ -26,19 +36,20 @@ export async function genererRecu(d: DonneesRecu): Promise<{ pdf: Buffer; code: 
   const gris = rgb(0.35, 0.35, 0.4);
   page.drawText('Mes prévisions annuelles', { x: 50, y: 780, size: 22, font: gras, color: violet });
   page.drawText('Reçu de paiement', { x: 50, y: 752, size: 14, font: police, color: gris });
+  const montantTexte = `${d.montant.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} ${d.devise}`;
   const lignes: Array<[string, string]> = [
     ['Référence de commande', d.reference],
     ['Code de vérification', code],
     ['Client', d.nomClient],
     ['Produit', 'Prévisions annuelles 2027 (document et audios)'],
-    ['Montant', `${d.montant.toLocaleString('fr-FR')} ${d.devise}`],
+    ['Montant', montantTexte],
     ["Date d'émission", d.dateEmission.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })],
     ['Transaction FedaPay', d.numeroTransaction],
   ];
   let y = 700;
   for (const [label, valeur] of lignes) {
-    page.drawText(label, { x: 50, y, size: 11, font: gras, color: gris });
-    page.drawText(valeur, { x: 220, y, size: 11, font: police, color: rgb(0.1, 0.1, 0.1) });
+    page.drawText(winAnsiSafe(label), { x: 50, y, size: 11, font: gras, color: gris });
+    page.drawText(winAnsiSafe(valeur), { x: 220, y, size: 11, font: police, color: rgb(0.1, 0.1, 0.1) });
     y -= 26;
   }
   const qr = await doc.embedPng(qrPng);

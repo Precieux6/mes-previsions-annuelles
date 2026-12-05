@@ -6,7 +6,7 @@ appartient aux maisons activant le domaine. Un fragment générique ou de lunais
 La sélection est graînée par (mois, signe, graine) : même entrée, même texte ; sans répétition dans un domaine.
 """
 import json, random, os, sys
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "data", "banks", "2027")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "banks", "2027")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tonalites_2027 import NOMBRE_VERS_REGISTRE
 DOMS = ["finances", "sante", "amour_famille", "vie_sociale", "travail"]

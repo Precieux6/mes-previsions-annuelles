@@ -1,7 +1,7 @@
 // Webhook FedaPay : seul l'identifiant de transaction est utilisé ; le statut est relu auprès de FedaPay.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getPool } from '../_lib/db';
-import { confirmerPaiement } from '../_lib/paiement';
+import { getPool } from '../_lib/db.js';
+import { confirmerPaiement } from '../_lib/paiement.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée' });

@@ -6,7 +6,9 @@ from assemble_2027 import DOMS, eligible, ROOT
 INTERDITS = ["catastrophe", "mort", "décès", "déchéance", "malheur", "guerre", "maladie grave", "trahison", "ruine"]
 SIGNES = ["belier","taureau","gemeaux","cancer","lion","vierge","balance","scorpion","sagittaire","capricorne","verseau","poissons"]
 err, info = [], []
-for path in sorted(glob.glob(os.path.join(ROOT, "mensuel", "*.json"))):
+mensuels = sorted(glob.glob(os.path.join(ROOT, "mensuel", "*.json")))
+if len(mensuels) != 12: err.append(f"mensuel : {len(mensuels)} fichiers (attendu 12)")
+for path in mensuels:
     d = json.load(open(path, encoding="utf-8"))
     if len(d["maisons_par_signe"]) != 12: err.append(f"{d['mois']} : maisons incomplètes")
     for dom in DOMS:

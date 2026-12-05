@@ -3,7 +3,7 @@
 import json, glob, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tonalites_2027 import registres_du_texte
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "data", "banks", "2027", "mensuel")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "banks", "2027", "mensuel")
 for p in sorted(glob.glob(os.path.join(ROOT, "*.json"))):
     d = json.load(open(p, encoding="utf-8"))
     for dom, frs in d["domaines"].items():

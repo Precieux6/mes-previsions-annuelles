@@ -5,12 +5,12 @@ import { spawn } from 'child_process';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { getPool } from '../api/_lib/db';
-import { getTropicalSnapshot } from '../packages/engine/tropical';
-import { genererPdf, type ContenuCommun, type DonneesPDF, type Rapport } from '../packages/generator/pdf';
-import { genererAudios, type Piste } from '../packages/generator/audio';
-import { genererRecu, codeVerification } from '../packages/generator/receipt';
-import { envoyerDocument } from '../packages/storage/r2';
+import { getPool } from '../api/_lib/db.js';
+import { getNatalSnapshot, getTropicalSnapshot } from '../packages/engine/tropical.js';
+import { genererPdf, type ContenuCommun, type DonneesPDF, type Rapport } from '../packages/generator/pdf.js';
+import { genererAudios, type Piste } from '../packages/generator/audio.js';
+import { genererRecu, codeVerification } from '../packages/generator/receipt.js';
+import { envoyerDocument } from '../packages/storage/r2.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_TENTATIVES = 3;
@@ -93,6 +93,29 @@ function construirePistes(rapport: Rapport, commun: ContenuCommun): Piste[] {
   }));
   pistes.push({ id: 'audio_annuel', titre: 'Révélation annuelle', texte: rapport.revelation.join(' ') });
   pistes.push({ id: 'audio_tendances', titre: 'Grandes tendances 2027', texte: commun.grandes.paragraphes.join(' ') });
+
+  const sp = rapport.profil.spirituel;
+  const syn = rapport.synthese_signe;
+  const texteProfil =
+    rapport.profil.mode === 'date' && sp
+      ? [
+          `Profil sacré de ${rapport.profil.nom} pour l'année 2027.`,
+          `Année personnelle ${rapport.profil.annee_personnelle}.`,
+          sp.signe_medji ? `Signe géomantique Fâ : ${sp.signe_medji.nom}, ${sp.signe_medji.titre}. ${sp.signe_medji.conseil_2027}` : '',
+          `Jour de naissance : ${sp.jour_semaine}, sous l'archange ${sp.archange}${sp.archange_periode ? ` et l'archange de période ${sp.archange_periode.nom}` : ''}.`,
+          sp.couleurs_chance?.length ? `Vos couleurs de chance sont : ${sp.couleurs_chance.join(', ')}.` : '',
+          syn?.domaines ? `Synthèse de votre signe ${syn.signe} : ${Object.values(syn.domaines).flat().join(' ')}` : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : [
+          `Synthèse vibratoire de ${rapport.profil.nom} pour 2027.`,
+          `Cycle universel 11, réduit à 2.`,
+          `Nombre d'expression ${rapport.profil.nombre_expression}, élan de l'âme ${rapport.profil.nombre_ame}, nombre intime ${rapport.profil.nombre_intime}.`,
+          ...rapport.revelation,
+        ].join(' ');
+  pistes.push({ id: 'audio_profil', titre: 'Votre profil sacré 2027', texte: texteProfil });
+
   return pistes;
 }
 
@@ -120,17 +143,20 @@ async function traiterCommande(job: Job): Promise<void> {
   const signe = dateNaissance && cmd.sign_id !== SENTINELLE_SANS_DATE ? cmd.sign_id : null;
   const rapport = await genererRapport({ nom: cmd.full_name, date_naissance: dateNaissance, signe });
   const transits = dateNaissance ? getTropicalSnapshot(new Date('2027-01-01T12:00:00Z')) : {};
+  const transitsNatals = dateNaissance ? getNatalSnapshot(new Date(`${dateNaissance}T12:00:00Z`)) : {};
 
-  // 1. Document de 38 pages
-  const pdf = await genererPdf({ rapport, dateNaissance, commun, transits } as DonneesPDF);
+  // 1. Document complet (40 pages)
+  const pdf = await genererPdf({ rapport, dateNaissance, commun, transits, transitsNatals } as DonneesPDF);
   const clePdf = `documents/${cmd.reference}/pdf_36_pages.pdf`;
   const envoiPdf = await envoyerDocument(clePdf, pdf, 'application/pdf');
   await enregistrerDocument(cmd.id, 'pdf_36_pages', clePdf, envoiPdf.sizeBytes, envoiPdf.sha256, 'application/pdf');
 
   // 2. Reçu
+  const baseUrl = process.env.PUBLIC_BASE_URL?.replace(/\/$/, '');
+  if (!baseUrl) throw new Error('PUBLIC_BASE_URL non configurée.');
   const montant = Number(cmd.payment_amount);
   const recu = await genererRecu({ reference: cmd.reference, nomClient: cmd.full_name, montant, devise: 'XOF',
-    dateEmission: new Date(), numeroTransaction: cmd.payment_transaction_id, baseUrl: process.env.PUBLIC_BASE_URL! });
+    dateEmission: new Date(), numeroTransaction: cmd.payment_transaction_id, baseUrl });
   const cleRecu = `documents/${cmd.reference}/receipt_pdf.pdf`;
   const envoiRecu = await envoyerDocument(cleRecu, recu.pdf, 'application/pdf');
   await enregistrerDocument(cmd.id, 'receipt_pdf', cleRecu, envoiRecu.sizeBytes, envoiRecu.sha256, 'application/pdf');

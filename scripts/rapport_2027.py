@@ -13,6 +13,7 @@ from revelation_2027 import revelation
 from profil_spirituel import analyser_profil_spirituel
 
 BANQUES = os.path.join(HERE, "..", "banks", "2027", "mensuel")
+SIGNES_DIR = os.path.join(HERE, "..", "banks", "2027", "signes")
 ANNEE = 2027
 SIGNES = {"belier", "taureau", "gemeaux", "cancer", "lion", "vierge",
           "balance", "scorpion", "sagittaire", "capricorne", "verseau", "poissons"}
@@ -154,15 +155,22 @@ def rapport(entree: dict) -> dict:
         "annee_universelle": dict(UNIVERSELLE),
         "nombre_expression": nb["expression"], "nombre_ame": nb["ame"], "nombre_intime": nb["intime"],
     }
+    synthese_signe = None
     if date:
         try:
             profil_dict["spirituel"] = analyser_profil_spirituel(date)
         except Exception as e:
             print(f"rapport_2027 : profil spirituel ignoré ({e})", file=sys.stderr)
+        try:
+            with open(os.path.join(SIGNES_DIR, f"{signe}.json"), encoding="utf-8") as f:
+                synthese_signe = json.load(f)
+        except Exception as e:
+            print(f"rapport_2027 : synthèse signe ignorée ({e})", file=sys.stderr)
 
     return {
         "profil": profil_dict,
         "revelation": revelation(ap, nb["expression"], nb["ame"], element, UNIVERSELLE),
+        "synthese_signe": synthese_signe,
         "mois": mois_sortie,
     }
 

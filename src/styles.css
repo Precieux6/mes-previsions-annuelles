@@ -867,3 +867,756 @@ body {
   color: #dc2626;
   font-weight: bold;
 }
+
+
+/* -------------------------------------------------------------
+   ATMOSPHÈRE COSMIQUE, CARTES FLOTTANTES & ANIMATIONS ÉBLOUISSANTES
+   ------------------------------------------------------------- */
+.header-cosmos {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cosmos-glyph {
+  position: absolute;
+  color: rgba(241, 239, 140, 0.24);
+  font-size: 1.5rem;
+  animation: glyphFloat 8s ease-in-out infinite;
+  user-select: none;
+}
+
+.cosmos-glyph.g1 { top: 18%; left: 9%; animation-delay: 0s; }
+.cosmos-glyph.g2 { top: 26%; left: 82%; font-size: 1.2rem; animation-delay: 1.4s; }
+.cosmos-glyph.g3 { top: 64%; left: 14%; font-size: 1.35rem; animation-delay: 2.2s; }
+.cosmos-glyph.g4 { top: 68%; left: 88%; animation-delay: 3.1s; }
+.cosmos-glyph.g5 { top: 14%; left: 68%; font-size: 1.1rem; animation-delay: 4.0s; }
+.cosmos-glyph.g6 { top: 52%; left: 74%; font-size: 1.2rem; animation-delay: 5.2s; }
+
+@keyframes glyphFloat {
+  0%, 100% { transform: translateY(0px) rotate(0deg); opacity: 0.22; }
+  50% { transform: translateY(-10px) rotate(8deg); opacity: 0.5; }
+}
+
+.float-badge {
+  animation: gentleLevitate 4.8s ease-in-out infinite;
+}
+
+.wizard-progress-card {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px rgba(27, 24, 64, 0.1), 0 0 0 1px rgba(212, 175, 55, 0.2);
+}
+
+.wizard-step-node.active .wizard-step-circle {
+  animation: pulseHalo 2.2s ease-in-out infinite;
+}
+
+@keyframes pulseHalo {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(44, 37, 111, 0.16); }
+  50% { box-shadow: 0 0 0 8px rgba(212, 175, 55, 0.28); }
+}
+
+.step-card-floating {
+  position: relative;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  box-shadow: 0 20px 46px rgba(27, 24, 64, 0.12), 0 4px 14px rgba(212, 175, 55, 0.08);
+  animation: cardReveal 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.step-card-floating:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 24px 52px rgba(27, 24, 64, 0.15), 0 6px 18px rgba(212, 175, 55, 0.14);
+}
+
+@keyframes cardReveal {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes gentleLevitate {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.float-gentle {
+  animation: gentleLevitate 5.4s ease-in-out infinite;
+}
+
+.float-gentle-delayed {
+  animation: gentleLevitate 6.2s ease-in-out 0.9s infinite;
+}
+
+.shimmer-badge {
+  background: linear-gradient(120deg, #f8f7fc 0%, #fff9e6 50%, #f8f7fc 100%);
+  background-size: 200% auto;
+  border-color: rgba(212, 175, 55, 0.45);
+  color: #4338ca;
+  animation: shimmerFlow 4s linear infinite;
+}
+
+@keyframes shimmerFlow {
+  0% { background-position: 0% center; }
+  100% { background-position: 200% center; }
+}
+
+.form-input-glow:focus {
+  border-color: #4338ca;
+  box-shadow: 0 0 0 4px rgba(67, 56, 202, 0.14), 0 4px 16px rgba(212, 175, 55, 0.18);
+}
+
+.btn-dazzle {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #2c256f 0%, #4338ca 55%, #312e81 100%);
+}
+
+.btn-dazzle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  animation: btnSweep 3.4s ease-in-out infinite;
+}
+
+@keyframes btnSweep {
+  0% { left: -80%; }
+  45%, 100% { left: 130%; }
+}
+
+/* Carte live d'empreinte numérologique (Étape 1) */
+.live-aura-card {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #1b1840 0%, #2a2463 100%);
+  color: #ffffff;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  box-shadow: 0 12px 28px rgba(27, 24, 64, 0.22);
+}
+
+.live-aura-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #fde68a;
+  margin-bottom: 12px;
+}
+
+.aura-chip {
+  background: rgba(212, 175, 55, 0.18);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: #fef08a;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.live-num-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.live-num-item {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.live-num-item small {
+  display: block;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  margin-bottom: 2px;
+}
+
+.live-num-item strong {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  color: #fde68a;
+}
+
+.live-aura-foot {
+  font-size: 0.78rem;
+  color: #e2e8f0;
+  opacity: 0.92;
+}
+
+/* Icône zodiacale en orbite (Étape 2) */
+.zodiac-orbit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #4338ca, #7c3aed);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(124, 58, 237, 0.35);
+  animation: pulseHalo 2.6s ease-in-out infinite;
+}
+
+/* Prévisualisation Géomancie Fâ dynamique (Étape 2) */
+.medji-preview-card {
+  margin-top: 14px;
+  background: linear-gradient(135deg, #fdfcf7 0%, #fff8e1 100%);
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: 0 10px 24px rgba(212, 175, 55, 0.14);
+}
+
+.medji-preview-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: #78350f;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.medji-preview-top .aura-chip {
+  color: #78350f;
+  background: rgba(212, 175, 55, 0.22);
+}
+
+.medji-preview-quote {
+  font-size: 0.84rem;
+  font-style: italic;
+  color: #92400e;
+  margin-bottom: 8px;
+}
+
+.medji-preview-meta {
+  font-size: 0.82rem;
+  color: #451a03;
+  line-height: 1.55;
+}
+
+.locked-teasers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.locked-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: rgba(27, 24, 64, 0.06);
+  color: var(--ink);
+  border: 1px dashed rgba(44, 37, 111, 0.28);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+/* Badges livrables flottants (Étape 3) */
+.floating-deliverables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.deliverable-chip {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: linear-gradient(135deg, #eef2ff 0%, #fdfcf7 100%);
+  border: 1px solid rgba(67, 56, 202, 0.22);
+  padding: 6px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(44, 37, 111, 0.08);
+  animation: gentleLevitate 4.5s ease-in-out infinite;
+}
+
+.deliverable-chip:nth-child(2) { animation-delay: 0.6s; }
+.deliverable-chip:nth-child(3) { animation-delay: 1.2s; }
+.deliverable-chip:nth-child(4) { animation-delay: 1.8s; }
+
+.summary-card-glow {
+  border-color: rgba(212, 175, 55, 0.4);
+  box-shadow: 0 8px 22px rgba(212, 175, 55, 0.1);
+}
+
+/* -------------------------------------------------------------
+   INTRO COSMIQUE POST-PAIEMENT (TERRE AU CENTRE & PLANÈTES)
+   ------------------------------------------------------------- */
+.cosmic-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: radial-gradient(ellipse at center, #111338 0%, #060718 65%, #02030a 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 16px 20px 24px;
+  animation: fadeIn 0.6s ease;
+}
+
+.cosmic-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cosmic-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+  animation: starTwinkle 3.5s ease-in-out infinite;
+}
+
+@keyframes starTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+.cosmic-topbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.cosmic-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(253, 230, 138, 0.35);
+  backdrop-filter: blur(10px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #fde68a;
+}
+
+.cosmic-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 10px #4ade80;
+  animation: pulseHalo 1.6s infinite;
+}
+
+.cosmic-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cosmic-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: all 0.2s ease;
+}
+
+.cosmic-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.cosmic-btn-glow {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  border-color: #fde68a;
+  color: #1b1840;
+  animation: pulseHalo 1.8s infinite;
+}
+
+.cosmic-btn-primary {
+  background: linear-gradient(135deg, #4338ca, #6d28d9);
+  border-color: rgba(253, 230, 138, 0.45);
+}
+
+.cosmic-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1100px;
+  min-height: 300px;
+}
+
+.cosmic-nebula {
+  position: absolute;
+  width: min(76vw, 540px);
+  height: min(76vw, 540px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.28) 0%, rgba(212, 175, 55, 0.12) 45%, transparent 72%);
+  filter: blur(22px);
+  pointer-events: none;
+}
+
+.orrery-container {
+  position: relative;
+  width: min(92vw, 680px);
+  height: min(92vw, 680px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(0.86);
+}
+
+@media (max-width: 640px) {
+  .orrery-container {
+    transform: scale(0.5);
+  }
+}
+
+.orrery-plane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(56deg) rotateZ(-8deg);
+  animation: cosmicSway 18s ease-in-out infinite;
+}
+
+@keyframes cosmicSway {
+  0%, 100% { transform: rotateX(56deg) rotateZ(-8deg); }
+  50% { transform: rotateX(60deg) rotateZ(8deg); }
+}
+
+/* La Terre au centre */
+.earth-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 54px;
+  height: 54px;
+  transform: translate(-50%, -50%) rotateX(-56deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+}
+
+.earth-globe {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #93c5fd 0%, #2563eb 38%, #10b981 62%, #0f172a 100%);
+  box-shadow: 0 0 28px rgba(59, 130, 246, 0.9), 0 0 55px rgba(212, 175, 55, 0.4);
+  animation: earthPulse 4s ease-in-out infinite;
+}
+
+.earth-atmosphere {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(147, 197, 253, 0.6);
+  box-shadow: 0 0 22px rgba(96, 165, 250, 0.55);
+}
+
+.earth-label {
+  position: absolute;
+  top: 58px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #bfdbfe;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+@keyframes earthPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+.orbit-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  transform: translate(-50%, -50%);
+  animation: orbitSpin linear infinite;
+  pointer-events: none;
+}
+
+@keyframes orbitSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.planet-carrier {
+  position: absolute;
+  inset: 0;
+}
+
+.planet-body {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotateX(-56deg);
+}
+
+.planet-body.has-ring::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 210%;
+  height: 46%;
+  border: 2px solid rgba(253, 230, 138, 0.75);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(-18deg);
+}
+
+.planet-name {
+  position: absolute;
+  top: 115%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: rgba(241, 245, 249, 0.88);
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #000000;
+}
+
+/* Sous-titres & voix */
+.cosmic-caption-box {
+  position: relative;
+  z-index: 3;
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.38);
+  backdrop-filter: blur(12px);
+  border-radius: 16px;
+  padding: 16px 20px;
+  text-align: center;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+}
+
+.cosmic-voice-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #fde68a;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.voice-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 14px;
+}
+
+.voice-wave i {
+  display: block;
+  width: 3px;
+  height: 5px;
+  background: #fde68a;
+  border-radius: 3px;
+}
+
+.voice-wave.speaking i {
+  animation: waveBar 0.7s ease-in-out infinite;
+}
+
+.voice-wave.speaking i:nth-child(2) { animation-delay: 0.15s; }
+.voice-wave.speaking i:nth-child(3) { animation-delay: 0.3s; }
+.voice-wave.speaking i:nth-child(4) { animation-delay: 0.45s; }
+.voice-wave.speaking i:nth-child(5) { animation-delay: 0.2s; }
+
+@keyframes waveBar {
+  0%, 100% { height: 4px; }
+  50% { height: 14px; }
+}
+
+.cosmic-caption-text {
+  font-family: var(--font-serif);
+  font-size: clamp(0.95rem, 2.3vw, 1.12rem);
+  line-height: 1.55;
+  color: #f8fafc;
+}
+
+.cosmic-enter-btn {
+  margin-top: 14px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #f59e0b 0%, #fde047 100%);
+  color: #1b1840;
+  font-weight: 800;
+  font-size: 0.95rem;
+  cursor: pointer;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.55);
+  transition: transform 0.2s ease;
+}
+
+.cosmic-enter-btn:hover {
+  transform: translateY(-2px) scale(1.02);
+}
+
+/* -------------------------------------------------------------
+   PAGE POINTS CLÉS POST-VOIX (TRANSITS / APERÇU GLOBAL 2027)
+   ------------------------------------------------------------- */
+.keypoints-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.keypoints-hero-card {
+  text-align: center;
+  margin-bottom: 0;
+}
+
+.keypoints-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 560px) {
+  .keypoints-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.keypoint-card {
+  margin-bottom: 0;
+  padding: 20px 18px;
+}
+
+.keypoint-card-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.keypoint-card-top h3 {
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  color: var(--ink);
+}
+
+.keypoint-badge {
+  color: #4338ca;
+  background: #eef2ff;
+  border-color: rgba(67, 56, 202, 0.25);
+}
+
+.keypoint-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+  line-height: 1.48;
+}
+
+.keypoint-list li {
+  position: relative;
+  padding-left: 16px;
+}
+
+.keypoint-list li::before {
+  content: '✦';
+  position: absolute;
+  left: 0;
+  color: var(--gold);
+  font-size: 0.78rem;
+}
+
+.keypoint-quote-card {
+  margin-bottom: 0;
+  background: linear-gradient(135deg, #fdfcf7 0%, #fff9e6 100%);
+  border-color: var(--gold-border);
+  text-align: center;
+}
+
+.keypoint-quote {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.08rem;
+  line-height: 1.6;
+  color: #1b1840;
+  margin: 6px 0 8px;
+}
+
+.keypoint-quote-author {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.keypoint-calendar {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--gold-border);
+  text-align: left;
+}
+
+.keypoint-calendar-title {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #78350f;
+}
+
+.keypoints-cta-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.keypoints-cta-btn {
+  width: 100%;
+  max-width: 440px;
+  padding: 16px 26px;
+  font-size: 1.05rem;
+  box-shadow: 0 12px 30px rgba(44, 37, 111, 0.35);
+}

@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Receipt, { type ReceiptData } from './components/Receipt';
-import { analyserProfilClient, type ProfilSpirituel } from './lib/spiritualProfile';
+import CosmicIntro from './components/CosmicIntro';
+import { analyserProfilClient, calculerNumerologie2027 } from './lib/spiritualProfile';
+import { construirePointsCles2027 } from './lib/keyPoints2027';
 
 export const SIGNES_INFOS = [
   { id: 'belier', nom: 'Bélier', symbole: '♈', dates: '21 mars – 19 avril' },
@@ -84,6 +86,10 @@ function CommandeWizard() {
   const currentSign = useMemo(() => {
     return SIGNES_INFOS.find((s) => s.id === signId) || SIGNES_INFOS[3]; // Cancer par défaut
   }, [signId]);
+
+  const numerologieLive = useMemo(() => {
+    return calculerNumerologie2027(fullName, birthdate || null);
+  }, [fullName, birthdate]);
 
   const spiritualProfile = useMemo(() => {
     return birthdate ? analyserProfilClient(birthdate) : null;
@@ -222,9 +228,9 @@ function CommandeWizard() {
 
       {/* CARTE 1 : NOM & PRÉNOMS */}
       {step === 1 && (
-        <form onSubmit={handleNextStep1} className="step-card">
+        <form onSubmit={handleNextStep1} className="step-card step-card-floating">
           <div className="step-card-header">
-            <span className="step-badge">Étape 1 sur 4</span>
+            <span className="step-badge shimmer-badge">✨ Étape 1 sur 4 · Signature vibratoire</span>
             <h2 className="step-card-title">Votre nom et prénoms</h2>
             <p className="step-card-desc">
               Ces informations permettront d'éditer personnellement votre étude des prévisions 2027 et votre reçu de paiement.
@@ -243,16 +249,42 @@ function CommandeWizard() {
               placeholder="Ex. TOSSOU Précieux Trésor"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="form-input"
+              className="form-input form-input-glow"
             />
             <p className="form-hint">Veuillez inscrire vos noms tels que vous souhaitez les voir figurer sur vos documents.</p>
           </div>
+
+          {numerologieLive.expression !== null && (
+            <div className="live-aura-card float-gentle">
+              <div className="live-aura-header">
+                <span>🔮 Empreinte numérologique détectée en direct</span>
+                <span className="aura-chip">2027 · Cycle {numerologieLive.anneeUniverselle.maitre}/{numerologieLive.anneeUniverselle.reduit}</span>
+              </div>
+              <div className="live-num-grid">
+                <div className="live-num-item">
+                  <small>Expression</small>
+                  <strong>{numerologieLive.expression}</strong>
+                </div>
+                <div className="live-num-item">
+                  <small>Élan de l'âme</small>
+                  <strong>{numerologieLive.ame ?? '–'}</strong>
+                </div>
+                <div className="live-num-item">
+                  <small>Nombre intime</small>
+                  <strong>{numerologieLive.intime ?? '–'}</strong>
+                </div>
+              </div>
+              <p className="live-aura-foot">
+                ✨ Votre signature unique servira à bâtir votre révélation personnalisée et vos 14 pistes audio.
+              </p>
+            </div>
+          )}
 
           {erreur && <p className="form-error-msg">⚠️ {erreur}</p>}
 
           <div className="step-actions">
             <div />
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-primary btn-dazzle">
               Suivant : Date de naissance →
             </button>
           </div>
@@ -261,9 +293,9 @@ function CommandeWizard() {
 
       {/* CARTE 2 : DATE DE NAISSANCE (FACULTATIVE) */}
       {step === 2 && (
-        <form onSubmit={handleNextStep2} className="step-card">
+        <form onSubmit={handleNextStep2} className="step-card step-card-floating">
           <div className="step-card-header">
-            <span className="step-badge">Étape 2 sur 4</span>
+            <span className="step-badge shimmer-badge">🌙 Étape 2 sur 4 · Alignement astral & Fâ</span>
             <h2 className="step-card-title">Date de naissance</h2>
             <p className="step-card-desc">
               Cette étape est facultative. Elle permet d'affiner l'étude avec le calcul de votre année personnelle et de vos transits astrologiques pour 2027.
@@ -280,18 +312,25 @@ function CommandeWizard() {
               max={new Date().toISOString().slice(0, 10)}
               value={birthdate}
               onChange={(e) => handleDateChange(e.target.value)}
-              className="form-input"
+              className="form-input form-input-glow"
             />
           </div>
 
           {birthdate && (
             <>
-              <div className="zodiac-preview-box">
+              <div className="zodiac-preview-box float-gentle">
                 <div className="zodiac-info">
-                  <span className="zodiac-icon">{currentSign.symbole}</span>
+                  <span className="zodiac-icon zodiac-orbit-icon">{currentSign.symbole}</span>
                   <div className="zodiac-text">
                     <strong>Signe solaire : {currentSign.nom}</strong>
-                    <span>Période : {currentSign.dates}</span>
+                    <span>
+                      Période : {currentSign.dates} · Année perso 2027 :{' '}
+                      <b>
+                        {numerologieLive.anneePersonnelleMaitre > 9
+                          ? `${numerologieLive.anneePersonnelleMaitre}/${numerologieLive.anneePersonnelle}`
+                          : numerologieLive.anneePersonnelle}
+                      </b>
+                    </span>
                   </div>
                 </div>
                 <select
@@ -321,15 +360,32 @@ function CommandeWizard() {
               </label>
 
               {spiritualProfile && (
-                <div style={{ marginTop: '14px', background: '#fdfcf7', border: '1px solid #f0deb0', borderRadius: '12px', padding: '14px 16px' }}>
-                  <div style={{ fontSize: '0.88rem', color: '#78350f', fontWeight: 'bold', marginBottom: '6px' }}>
-                    ✨ Géomancie Fâ : {spiritualProfile.signe_medji.nom}
+                <div className="medji-preview-card float-gentle-delayed">
+                  <div className="medji-preview-top">
+                    <span>✨ Géomancie Fâ : {spiritualProfile.signe_medji.nom}</span>
+                    <span className="aura-chip">Chemin de Vie {spiritualProfile.chemin_de_vie}</span>
                   </div>
-                  <p style={{ fontSize: '0.82rem', fontStyle: 'italic', color: '#92400e', marginBottom: '8px' }}>
-                    « {spiritualProfile.signe_medji.titre} »
-                  </p>
-                  <div style={{ fontSize: '0.8rem', color: '#451a03', lineHeight: 1.5 }}>
-                    Né(e) un <strong>{spiritualProfile.jour_semaine}</strong> sous l'Archange <strong>{spiritualProfile.archange}</strong> ({spiritualProfile.planete_regente}) · Chemin de Vie <strong>{spiritualProfile.chemin_de_vie}</strong> · Couleurs de chance : <strong>{spiritualProfile.couleurs_chance.join(', ')}</strong>
+                  <p className="medji-preview-quote">« {spiritualProfile.signe_medji.titre} »</p>
+                  <div className="medji-preview-meta">
+                    Né(e) un <strong>{spiritualProfile.jour_semaine}</strong> sous l'Archange{' '}
+                    <strong>{spiritualProfile.archange}</strong>
+                    {spiritualProfile.archange_periode ? (
+                      <> &amp; <strong>{spiritualProfile.archange_periode.nom}</strong> (période)</>
+                    ) : null}{' '}
+                    · Planète <strong>{spiritualProfile.planete_regente}</strong>
+                    {spiritualProfile.couleurs_chance.length > 0 && (
+                      <>
+                        {' '}· Couleurs de chance : <strong>{spiritualProfile.couleurs_chance.join(', ')}</strong>
+                      </>
+                    )}
+                    {spiritualProfile.animal_porte_bonheur && (
+                      <> · Animal allié : <strong>{spiritualProfile.animal_porte_bonheur}</strong></>
+                    )}
+                  </div>
+                  <div className="locked-teasers">
+                    <span className="locked-pill">🔒 Prophétie complète du Mêdji</span>
+                    <span className="locked-pill">🔒 Interdictions sacrées</span>
+                    <span className="locked-pill">🔒 Guidance exclusive 2027</span>
                   </div>
                 </div>
               )}
@@ -348,7 +404,7 @@ function CommandeWizard() {
                   Passer cette étape
                 </button>
               )}
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-primary btn-dazzle">
                 Suivant : Coordonnées →
               </button>
             </div>
@@ -358,13 +414,20 @@ function CommandeWizard() {
 
       {/* CARTE 3 : COORDONNÉES */}
       {step === 3 && (
-        <form onSubmit={handleNextStep3} className="step-card">
+        <form onSubmit={handleNextStep3} className="step-card step-card-floating">
           <div className="step-card-header">
-            <span className="step-badge">Étape 3 sur 4</span>
+            <span className="step-badge shimmer-badge">📩 Étape 3 sur 4 · Espace personnel</span>
             <h2 className="step-card-title">Vos coordonnées de contact</h2>
             <p className="step-card-desc">
               Où souhaitez-vous recevoir votre reçu de paiement ainsi que les notifications pour vos documents ?
             </p>
+          </div>
+
+          <div className="floating-deliverables">
+            <span className="deliverable-chip">📄 PDF 38 pages sur mesure</span>
+            <span className="deliverable-chip">🎧 14 pistes audio HD</span>
+            <span className="deliverable-chip">🌌 Révélation Fâ &amp; Universelle</span>
+            <span className="deliverable-chip">🧾 Reçu QR certifié</span>
           </div>
 
           <div className="form-group">
@@ -378,7 +441,7 @@ function CommandeWizard() {
               placeholder="+229 01 42 52 42 83"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="form-input"
+              className="form-input form-input-glow"
             />
             <p className="form-hint">Numéro joignable avec indicatif pays (+229 pour le Bénin).</p>
           </div>
@@ -394,7 +457,7 @@ function CommandeWizard() {
               placeholder="exemple@domaine.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="form-input"
+              className="form-input form-input-glow"
             />
           </div>
 
@@ -404,7 +467,7 @@ function CommandeWizard() {
             <button type="button" onClick={() => setStep(2)} className="btn btn-secondary">
               ← Précédent
             </button>
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-primary btn-dazzle">
               Suivant : Paiement →
             </button>
           </div>
@@ -413,16 +476,16 @@ function CommandeWizard() {
 
       {/* CARTE 4 : RÉCAPITULATIF & PAIEMENT */}
       {step === 4 && (
-        <form onSubmit={handleSoumettre} className="step-card">
+        <form onSubmit={handleSoumettre} className="step-card step-card-floating">
           <div className="step-card-header">
-            <span className="step-badge">Étape 4 sur 4</span>
-            <h2 className="step-card-title">Confirmation & Paiement</h2>
+            <span className="step-badge shimmer-badge">🛡️ Étape 4 sur 4 · Validation finale</span>
+            <h2 className="step-card-title">Confirmation &amp; Paiement</h2>
             <p className="step-card-desc">
-              Vérifiez vos informations ci-dessous avant d'engager le règlement sécurisé.
+              Vérifiez vos informations ci-dessous avant d'engager le règlement sécurisé et d'ouvrir votre sanctuaire 2027.
             </p>
           </div>
 
-          <div className="summary-card">
+          <div className="summary-card summary-card-glow float-gentle">
             <div className="summary-title">Récapitulatif de votre commande</div>
             <div className="summary-row">
               <span className="summary-label">Prestation</span>
@@ -440,6 +503,18 @@ function CommandeWizard() {
               <span className="summary-label">Date de naissance</span>
               <span className="summary-value">
                 {birthdate ? `${birthdate} (${currentSign.symbole} ${currentSign.nom})` : 'Non renseignée (Mode nom seul)'}
+              </span>
+            </div>
+            <div className="summary-row">
+              <span className="summary-label">Vibration 2027</span>
+              <span className="summary-value">
+                {birthdate
+                  ? `Année personnelle ${
+                      numerologieLive.anneePersonnelleMaitre > 9
+                        ? `${numerologieLive.anneePersonnelleMaitre}/${numerologieLive.anneePersonnelle}`
+                        : numerologieLive.anneePersonnelle
+                    }${spiritualProfile ? ` · ${spiritualProfile.signe_medji.nom}` : ''}`
+                  : `Cycle universel 11/2 · Expression ${numerologieLive.expression ?? '–'}`}
               </span>
             </div>
             <div className="summary-row">
@@ -467,7 +542,7 @@ function CommandeWizard() {
               placeholder="+229 ..."
               value={paymentPhone}
               onChange={(e) => setPaymentPhone(e.target.value)}
-              className="form-input"
+              className="form-input form-input-glow"
             />
             <p className="form-hint">
               Le paiement est déclenché sur ce numéro. Vous recevrez une demande de confirmation Mobile Money (MTN, Moov, Celtiis).
@@ -480,8 +555,8 @@ function CommandeWizard() {
             <button type="button" onClick={() => setStep(3)} className="btn btn-secondary" disabled={envoi}>
               ← Modifier
             </button>
-            <button type="submit" disabled={envoi} className="btn btn-primary">
-              {envoi ? 'Connexion à FedaPay…' : 'Procéder au paiement (5 000 XOF)'}
+            <button type="submit" disabled={envoi} className="btn btn-primary btn-dazzle">
+              {envoi ? 'Connexion à FedaPay…' : '✨ Procéder au paiement (5 000 XOF)'}
             </button>
           </div>
 
@@ -494,12 +569,35 @@ function CommandeWizard() {
   );
 }
 
-/** Écran de suivi et affichage du reçu officiel après paiement */
+const LIBELLES_AUDIO: Record<string, { titre: string; sousTitre: string }> = {
+  audio_profil: { titre: 'Note vocale · Votre profil sacré & repères 2027', sousTitre: 'Synthèse personnalisée (Fâ, archanges, année)' },
+  audio_annuel: { titre: 'Note vocale · Révélation annuelle 2027', sousTitre: 'Message personnel de votre cycle' },
+  audio_tendances: { titre: 'Note vocale · Grandes tendances 2027', sousTitre: 'Lecture générale de l’année' },
+};
+
+const MOIS_AUDIO = [
+  'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+  'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
+];
+
+function libellePisteAudio(docType: string): { titre: string; sousTitre: string } {
+  if (LIBELLES_AUDIO[docType]) return LIBELLES_AUDIO[docType];
+  const m = /^audio_(\d{2})$/.exec(docType);
+  if (m) {
+    const idx = Number(m[1]) - 1;
+    const mois = MOIS_AUDIO[idx] ?? m[1];
+    return { titre: `Note vocale · ${mois} 2027`, sousTitre: 'Prévisions et conseils pratiques du mois' };
+  }
+  return { titre: `Note vocale · ${docType}`, sousTitre: 'Document audio HD' };
+}
+
+/** Écran de suivi, points clés post-voix, et téléchargement des prévisions après paiement */
 function Suivi({ reference }: { reference: string }) {
   const [order, setOrder] = useState<any>(null);
   const [documents, setDocuments] = useState<Array<{ doc_type: string }>>([]);
   const [erreur, setErreur] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
+  const [phasePostPaiement, setPhasePostPaiement] = useState<'intro' | 'key_points' | 'forecasts'>('key_points');
   const jeton = localStorage.getItem(`mpa_token_${reference}`) ?? '';
 
   useEffect(() => {
@@ -544,13 +642,21 @@ function Suivi({ reference }: { reference: string }) {
   }, [reference, jeton]);
 
   async function telechargerDocument(type: string) {
-    const r = await fetch(`/api/files?ref=${encodeURIComponent(reference)}&type=${type}`, {
-      headers: { Authorization: `Bearer ${jeton}` },
-    });
-    if (r.redirected) {
-      window.open(r.url, '_blank');
-    } else {
-      alert(`Téléchargement en cours de préparation (${r.status}).`);
+    try {
+      const r = await fetch(`/api/files?ref=${encodeURIComponent(reference)}&type=${encodeURIComponent(type)}&format=json`, {
+        headers: { Authorization: `Bearer ${jeton}` },
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data?.url) {
+        const win = window.open(data.url, '_blank');
+        if (!win) {
+          window.location.assign(data.url);
+        }
+      } else {
+        alert(data?.error || `Téléchargement en cours de préparation (${r.status}).`);
+      }
+    } catch {
+      alert('Impossible de joindre le serveur pour le téléchargement. Veuillez réessayer.');
     }
   }
 
@@ -622,20 +728,217 @@ function Suivi({ reference }: { reference: string }) {
 
   const isPaid = ['paid', 'completed'].includes(order?.status);
 
+  useEffect(() => {
+    if (!isPaid) return;
+    const key = `mpa_intro_seen_${reference}`;
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      setPhasePostPaiement('intro');
+    }
+  }, [isPaid, reference]);
+
   const orderSpiritualProfile = useMemo(() => {
     return order?.birthdate ? analyserProfilClient(String(order.birthdate).slice(0, 10)) : null;
   }, [order?.birthdate]);
 
+  const orderNumerologie = useMemo(() => {
+    return order?.full_name
+      ? calculerNumerologie2027(order.full_name, order.birthdate ? String(order.birthdate).slice(0, 10) : null)
+      : null;
+  }, [order?.full_name, order?.birthdate]);
+
+  const orderSignLabel = useMemo(() => {
+    return SIGNES_INFOS.find((s) => s.id === order?.sign_id)?.nom ?? null;
+  }, [order?.sign_id]);
+
+  const pointsCles = useMemo(() => {
+    if (!orderNumerologie) return null;
+    return construirePointsCles2027({
+      fullName: order?.full_name || '',
+      signId: order?.sign_id && order.sign_id !== 'nom_seul' ? order.sign_id : null,
+      numerologie: orderNumerologie,
+      spirituel: orderSpiritualProfile,
+    });
+  }, [order?.full_name, order?.sign_id, orderNumerologie, orderSpiritualProfile]);
+
+  const audiosTries = useMemo(() => {
+    const ordre = (t: string) => {
+      if (t === 'audio_profil') return 0;
+      if (t === 'audio_annuel') return 1;
+      if (t === 'audio_tendances') return 2;
+      const m = /^audio_(\d{2})$/.exec(t);
+      return m ? 10 + Number(m[1]) : 99;
+    };
+    return documents
+      .filter((d) => d.doc_type.startsWith('audio_'))
+      .slice()
+      .sort((a, b) => ordre(a.doc_type) - ordre(b.doc_type));
+  }, [documents]);
+
   return (
     <div className="app-container">
-      {isPaid ? (
+      {isPaid && phasePostPaiement === 'intro' && (
+        <CosmicIntro
+          fullName={order?.full_name || ''}
+          mode={orderNumerologie?.mode || 'nom'}
+          anneePersonnelle={orderNumerologie?.anneePersonnelle ?? 2}
+          anneePersonnelleMaitre={orderNumerologie?.anneePersonnelleMaitre ?? 11}
+          expression={orderNumerologie?.expression}
+          signeNom={orderSignLabel}
+          medjiNom={orderSpiritualProfile?.signe_medji.nom}
+          onClose={() => {
+            setPhasePostPaiement('key_points');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      )}
+      {isPaid && phasePostPaiement === 'key_points' && pointsCles ? (
+        <div className="keypoints-shell">
+          <div className="step-card step-card-floating keypoints-hero-card">
+            <span className="step-badge shimmer-badge">
+              {pointsCles.mode === 'date' ? '🪐 Transits Planétaires Phares 2027' : '✨ Aperçu Global 2027'}
+            </span>
+            <h2 className="step-card-title">{pointsCles.titre}</h2>
+            <p className="step-card-desc">{pointsCles.sousTitre}</p>
+          </div>
+
+          <div className="keypoints-grid">
+            {pointsCles.cartes.map((c, idx) => (
+              <div
+                key={c.planeteOuTheme}
+                className="step-card step-card-floating keypoint-card"
+                style={{ animationDelay: `${idx * 0.08}s` }}
+              >
+                <div className="keypoint-card-top">
+                  <h3>{c.planeteOuTheme}</h3>
+                  <span className="aura-chip keypoint-badge">{c.badge}</span>
+                </div>
+                <ul className="keypoint-list">
+                  {c.points.map((pt, i) => (
+                    <li key={i}>{pt}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          <div className="step-card step-card-floating keypoint-quote-card float-gentle">
+            <span className="spiritual-badge">✨ Mot &amp; Guidance 2027</span>
+            <blockquote className="keypoint-quote">{pointsCles.motOuCitation}</blockquote>
+            <p className="keypoint-quote-author">— {pointsCles.auteurCitation}</p>
+
+            {pointsCles.reperesCalendrier.length > 0 && (
+              <div className="keypoint-calendar">
+                <span className="keypoint-calendar-title">Dates astrales phares à retenir en 2027 :</span>
+                <div className="floating-deliverables" style={{ marginBottom: 0, marginTop: '8px' }}>
+                  {pointsCles.reperesCalendrier.map((d) => (
+                    <span key={d} className="deliverable-chip">{d}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="keypoints-cta-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setPhasePostPaiement('forecasts');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="btn btn-primary btn-dazzle keypoints-cta-btn"
+            >
+              ✨ Voir mes prévisions (PDF &amp; Notes vocales) →
+            </button>
+            <button
+              type="button"
+              onClick={() => setPhasePostPaiement('intro')}
+              className="btn-skip"
+              style={{ marginTop: '8px' }}
+            >
+              🌌 Revoir l’ouverture cosmique &amp; l’annonce vocale
+            </button>
+          </div>
+        </div>
+      ) : isPaid ? (
         <>
-          <div className="step-card" style={{ textAlign: 'center', marginBottom: '16px' }}>
+          <div className="step-card step-card-floating" style={{ textAlign: 'center', marginBottom: '16px' }}>
             <span className="status-badge paid">✓ Paiement confirmé</span>
-            <h2 className="step-card-title">Merci pour votre confiance !</h2>
+            <h2 className="step-card-title">Votre Sanctuaire 2027</h2>
             <p className="step-card-desc">
-              Votre commande est enregistrée. Vous pouvez dès maintenant télécharger votre reçu officiel ci-dessous.
+              Téléchargez votre étude complète (PDF 40 pages), vos notes vocales personnalisées et votre reçu officiel.
             </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', marginTop: '14px' }}>
+              <button
+                type="button"
+                onClick={() => setPhasePostPaiement('key_points')}
+                className="btn btn-secondary"
+                style={{ fontSize: '0.85rem', padding: '9px 14px' }}
+              >
+                🪐 Revoir les points clés &amp; transits
+              </button>
+              <button
+                type="button"
+                onClick={() => setPhasePostPaiement('intro')}
+                className="btn btn-secondary"
+                style={{ fontSize: '0.85rem', padding: '9px 14px' }}
+              >
+                🌌 Revoir l’ouverture cosmique
+              </button>
+            </div>
+          </div>
+
+          {/* DOCUMENTS & NOTES VOCALES EN PREMIER PLAN */}
+          <div className="status-card step-card-floating" style={{ maxWidth: '620px' }}>
+            <h3 style={{ fontFamily: 'var(--font-serif)', marginBottom: '8px' }}>
+              Vos prévisions : PDF &amp; Notes vocales
+            </h3>
+            <p style={{ fontSize: '0.9rem', color: 'var(--muted)', marginBottom: '14px' }}>
+              Statut de préparation : <strong>{order?.status === 'completed' ? 'Prêt au téléchargement' : 'En cours d\'assemblage (actualisation auto)'}</strong>
+            </p>
+
+            <ul className="doc-list">
+              <li className="doc-item">
+                <div>
+                  <strong>📄 Document d'étude complet (PDF 40 pages)</strong>
+                  <p className="form-hint">Thème natal, transits 2027, profil Fâ, synthèse du signe, 12 mois &amp; conseils</p>
+                </div>
+                {documents.some((d) => d.doc_type === 'pdf_36_pages') ? (
+                  <button onClick={() => telechargerDocument('pdf_36_pages')} className="btn btn-primary btn-dazzle" style={{ flex: 'none', padding: '10px 16px', fontSize: '0.88rem' }}>
+                    Télécharger le PDF
+                  </button>
+                ) : (
+                  <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Génération en cours…</span>
+                )}
+              </li>
+
+              {documents.some((d) => d.doc_type === 'receipt_pdf') && (
+                <li className="doc-item">
+                  <div>
+                    <strong>🧾 Reçu officiel certifié (PDF)</strong>
+                    <p className="form-hint">Document horodaté avec code de vérification QR</p>
+                  </div>
+                  <button onClick={() => telechargerDocument('receipt_pdf')} className="btn btn-secondary" style={{ padding: '9px 14px', fontSize: '0.86rem' }}>
+                    Télécharger
+                  </button>
+                </li>
+              )}
+
+              {audiosTries.map((d) => {
+                const info = libellePisteAudio(d.doc_type);
+                return (
+                  <li className="doc-item" key={d.doc_type}>
+                    <div>
+                      <strong>🎧 {info.titre}</strong>
+                      <p className="form-hint">{info.sousTitre}</p>
+                    </div>
+                    <button onClick={() => telechargerDocument(d.doc_type)} className="btn btn-secondary" style={{ padding: '9px 14px', fontSize: '0.86rem' }}>
+                      Écouter / Télécharger
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
           {/* COMPOSANT REÇU OFFICIEL (Conforme Capture 3) */}
@@ -657,10 +960,13 @@ function Suivi({ reference }: { reference: string }) {
 
               <div className="spiritual-grid">
                 <div className="spiritual-box">
-                  <span className="spiritual-box-title">Jour & Archange Régent</span>
-                  <strong>{orderSpiritualProfile.jour_semaine} · Archange {orderSpiritualProfile.archange}</strong>
+                  <span className="spiritual-box-title">Jour &amp; Double Influence d’Archanges</span>
+                  <strong>{orderSpiritualProfile.jour_semaine} · {orderSpiritualProfile.archange}</strong>
                   <p className="form-hint">
-                    Planète : {orderSpiritualProfile.planete_regente ?? '–'}
+                    {orderSpiritualProfile.archange_periode
+                      ? `Archange de période : ${orderSpiritualProfile.archange_periode.nom} · `
+                      : ''}
+                    Planète : {orderSpiritualProfile.planete_regente || '–'}
                     {orderSpiritualProfile.divinite_protectrice && <> · Force : {orderSpiritualProfile.divinite_protectrice}</>}
                   </p>
                 </div>
@@ -672,9 +978,9 @@ function Suivi({ reference }: { reference: string }) {
                 </div>
               )}
                 <div className="spiritual-box">
-                  <span className="spiritual-box-title">Couleurs & Animal Alliés</span>
-                  <strong>{orderSpiritualProfile.couleurs_chance.join(', ')}</strong>
-                  <p className="form-hint">Animal porte-bonheur : {orderSpiritualProfile.animal_porte_bonheur}</p>
+                  <span className="spiritual-box-title">Couleurs &amp; Animal Alliés</span>
+                  <strong>{orderSpiritualProfile.couleurs_chance.join(', ') || '–'}</strong>
+                  <p className="form-hint">Animal porte-bonheur : {orderSpiritualProfile.animal_porte_bonheur || '–'}</p>
                 </div>
                 <div className="spiritual-box">
                   <span className="spiritual-box-title">Chemin de Vie Numérologique</span>
@@ -694,44 +1000,6 @@ function Suivi({ reference }: { reference: string }) {
             </div>
           )}
 
-          {/* Statut de génération de l'étude (PDF 36 pages + Audios) */}
-          <div className="status-card">
-            <h3 style={{ fontFamily: 'var(--font-serif)', marginBottom: '10px' }}>
-              Vos documents personnalisés
-            </h3>
-            <p style={{ fontSize: '0.9rem', color: 'var(--muted)', marginBottom: '14px' }}>
-              Statut de préparation : <strong>{order?.status === 'completed' ? 'Prêt' : 'En cours d\'assemblage'}</strong>
-            </p>
-
-            <ul className="doc-list">
-              <li className="doc-item">
-                <div>
-                  <strong>Document d'étude complet (PDF 36 pages)</strong>
-                  <p className="form-hint">Grandes tendances 2027, prévisions mensuelles et conseils</p>
-                </div>
-                {documents.some((d) => d.doc_type === 'pdf_36_pages') ? (
-                  <button onClick={() => telechargerDocument('pdf_36_pages')} className="btn btn-secondary">
-                    Télécharger
-                  </button>
-                ) : (
-                  <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Génération en cours…</span>
-                )}
-              </li>
-
-              {documents
-                .filter((d) => d.doc_type.startsWith('audio_'))
-                .map((d) => (
-                  <li className="doc-item" key={d.doc_type}>
-                    <div>
-                      <strong>Piste audio : {d.doc_type}</strong>
-                    </div>
-                    <button onClick={() => telechargerDocument(d.doc_type)} className="btn btn-secondary">
-                      Écouter / Télécharger
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          </div>
         </>
       ) : (
         <div className="step-card" style={{ textAlign: 'center' }}>
@@ -749,14 +1017,101 @@ function Suivi({ reference }: { reference: string }) {
   );
 }
 
+/** Écran public de vérification d'un reçu officiel par son code QR */
+function VerifierRecu({ code }: { code: string }) {
+  const [etat, setEtat] = useState<'loading' | 'valid' | 'invalid'>('loading');
+  const [infos, setInfos] = useState<any>(null);
+  const [erreur, setErreur] = useState<string>('');
+
+  useEffect(() => {
+    if (!code) {
+      setEtat('invalid');
+      setErreur('Aucun code de vérification fourni.');
+      return;
+    }
+    fetch(`/api/verifier?code=${encodeURIComponent(code)}`)
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || !data.valid) {
+          setEtat('invalid');
+          setErreur(data.error || 'Reçu introuvable ou invalide.');
+        } else {
+          setEtat('valid');
+          setInfos(data);
+        }
+      })
+      .catch(() => {
+        setEtat('invalid');
+        setErreur('Erreur de connexion lors de la vérification.');
+      });
+  }, [code]);
+
+  return (
+    <div className="app-container">
+      <div className="step-card" style={{ textAlign: 'center' }}>
+        {etat === 'loading' && <p>Vérification du reçu en cours…</p>}
+        {etat === 'valid' && infos && (
+          <>
+            <span className="status-badge paid">✓ Reçu authentique</span>
+            <h2 className="step-card-title">Reçu vérifié</h2>
+            <div className="summary-card" style={{ textAlign: 'left', marginTop: '16px' }}>
+              <div className="summary-row">
+                <span className="summary-label">Numéro de reçu</span>
+                <span className="summary-value">{infos.receipt_number}</span>
+              </div>
+              <div className="summary-row">
+                <span className="summary-label">Référence commande</span>
+                <span className="summary-value">{infos.reference}</span>
+              </div>
+              <div className="summary-row">
+                <span className="summary-label">Initiales client</span>
+                <span className="summary-value">{infos.buyer_initials}</span>
+              </div>
+              <div className="summary-row">
+                <span className="summary-label">Montant</span>
+                <span className="summary-value">{Number(infos.amount).toLocaleString('fr-FR')} {infos.currency}</span>
+              </div>
+              <div className="summary-row">
+                <span className="summary-label">Date d'émission</span>
+                <span className="summary-value">{new Date(infos.created_at).toLocaleDateString('fr-FR')}</span>
+              </div>
+            </div>
+          </>
+        )}
+        {etat === 'invalid' && (
+          <>
+            <h2 className="step-card-title" style={{ color: 'var(--danger)' }}>Reçu non reconnu</h2>
+            <p style={{ margin: '14px 0' }}>{erreur}</p>
+          </>
+        )}
+        <a href="/" className="btn btn-secondary" style={{ marginTop: '16px', display: 'inline-flex' }}>
+          Retour à l'accueil
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
-  const isSuivi = window.location.pathname.startsWith('/suivi');
-  const ref = new URLSearchParams(window.location.search).get('ref') || localStorage.getItem('mpa_last_ref') || '';
+  const pathname = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  const isVerifier = pathname.startsWith('/verifier');
+  const isSuivi = pathname.startsWith('/suivi');
+  const verifyCode = params.get('code') || '';
+  const ref = params.get('ref') || localStorage.getItem('mpa_last_ref') || '';
 
   return (
     <>
       <header className="app-header">
-        <div className="app-brand">
+        <div className="header-cosmos" aria-hidden="true">
+          <span className="cosmos-glyph g1">♈</span>
+          <span className="cosmos-glyph g2">✨</span>
+          <span className="cosmos-glyph g3">♒</span>
+          <span className="cosmos-glyph g4">☽</span>
+          <span className="cosmos-glyph g5">☉</span>
+          <span className="cosmos-glyph g6">♌</span>
+        </div>
+        <div className="app-brand float-badge">
           <span>✨</span>
           <span>Cabinet d'Études Astrologiques 2027</span>
         </div>
@@ -767,7 +1122,7 @@ export default function App() {
       </header>
 
       <main>
-        {isSuivi && ref ? <Suivi reference={ref} /> : <CommandeWizard />}
+        {isVerifier ? <VerifierRecu code={verifyCode} /> : isSuivi && ref ? <Suivi reference={ref} /> : <CommandeWizard />}
       </main>
     </>
   );

@@ -55,6 +55,16 @@ export async function confirmerPaiement(transactionId: string): Promise<EtatPaie
       [local.order_id]
     );
     await client.query('COMMIT');
+    // Déclenchement immédiat optionnel du worker (en plus du cron périodique)
+    const workerUrl = process.env.WORKER_URL?.replace(/\/$/, '');
+    const workerToken = process.env.WORKER_TOKEN;
+    if (workerUrl && workerToken) {
+      fetch(`${workerUrl}/traiter`, {
+        method: 'POST',
+        headers: { 'X-Worker-Token': workerToken },
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => {});
+    }
     return 'paid';
   } catch (err) {
     await client.query('ROLLBACK');

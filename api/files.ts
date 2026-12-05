@@ -1,10 +1,10 @@
 // Téléchargement d'un document : accès uniquement avec le jeton de la commande, puis URL R2 signée de 5 minutes.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getPool } from './_lib/db';
-import { hashToken } from './_lib/tokens';
-import { urlTelechargement } from '../packages/storage/r2';
+import { getPool } from './_lib/db.js';
+import { hashToken } from './_lib/tokens.js';
+import { urlTelechargement } from '../packages/storage/r2.js';
 
-const TYPES = /^(pdf_36_pages|receipt_pdf|audio_(0[1-9]|1[0-2]|annuel|tendances))$/;
+const TYPES = /^(pdf_36_pages|receipt_pdf|audio_(0[1-9]|1[0-2]|annuel|tendances|profil))$/;
 const NOMS: Record<string, (ref: string) => string> = {
   pdf_36_pages: (r) => `Mes-previsions-annuelles-2027-${r}.pdf`,
   receipt_pdf: (r) => `Recu-${r}.pdf`,
@@ -30,7 +30,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!ligne.storage_key) return res.status(404).json({ error: 'Document introuvable.' });
     if (ligne.expires_at && new Date(ligne.expires_at) < new Date()) return res.status(410).json({ error: 'Ce document a expiré.' });
     const nom = (NOMS[type] ?? ((x: string) => `${type}-${x}.wav`))(reference);
-    return res.redirect(302, await urlTelechargement(ligne.storage_key, nom, 300));
+    const signedUrl = await urlTelechargement(ligne.storage_key, nom, 300);
+    if (req.query.format === 'json') {
+      return res.status(200).json({ url: signedUrl, filename: nom });
+    }
+    return res.redirect(302, signedUrl);
   } catch (err) {
     console.error('Accès au document impossible :', err);
     return res.status(500).json({ error: 'Erreur interne.' });

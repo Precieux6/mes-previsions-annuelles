@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getPool } from './_lib/db';
-import { hashToken } from './_lib/tokens';
+import { getPool } from './_lib/db.js';
+import { hashToken } from './_lib/tokens.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Content-Type', 'application/json');

@@ -52,6 +52,8 @@ RUN mkdir -p /app/models \
 WORKDIR /app
 
 # Variables d'environnement par défaut dans le conteneur
+ENV NODE_ENV=production
+ENV PORT=7860
 ENV CHROME_PATH=/usr/bin/chromium
 ENV PIPER_BIN=/opt/piper/piper
 ENV PIPER_MODEL_PATH=/app/models/fr_FR-siwis-medium.onnx
@@ -61,10 +63,12 @@ ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 # Installation des dépendances Node.js
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 # Copie de l'ensemble du projet
 COPY . .
+
+EXPOSE 7860
 
 # Lancement du worker en écoute continue
 CMD ["npm", "run", "worker"]
