@@ -1,0 +1,94 @@
+name: Worker — Génération PDF & Audios
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Sécurité toutes les 10 minutes si le déclenchement direct depuis Vercel n'a pas abouti
+    - cron: '*/10 * * * *'
+
+concurrency:
+  group: worker-orders
+  cancel-in-progress: false
+
+jobs:
+  traiter-commandes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Détecter le dossier racine du projet
+        id: root
+        run: |
+          if [ -f "package.json" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f "mes-previsions-annuelles-main/package.json" ]; then
+            echo "dir=mes-previsions-annuelles-main" >> "$GITHUB_OUTPUT"
+          else
+            echo "package.json introuvable." >&2
+            exit 1
+          fi
+
+      - name: Configurer Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cache Piper TTS & voix française
+        id: cache-piper
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mpa-piper
+          key: piper-v1.2.0-fr_FR-siwis-medium-v1
+
+      - name: Installer Piper TTS et le modèle de voix si absent du cache
+        if: steps.cache-piper.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/mpa-piper/bin ~/.cache/mpa-piper/models
+          curl -fsSL https://github.com/rhasspy/piper/releases/download/v1.2.0/piper_linux_x86_64.tar.gz \
+            | tar -xz -C ~/.cache/mpa-piper/bin --strip-components=1
+          chmod +x ~/.cache/mpa-piper/bin/piper
+          curl -fsSL https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx \
+            -o ~/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx
+          curl -fsSL https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json \
+            -o ~/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx.json
+
+      - name: Vérifier Chrome / Chromium sur le runner
+        id: chrome
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "path=$(command -v google-chrome)" >> "$GITHUB_OUTPUT"
+          elif command -v chromium >/dev/null 2>&1; then
+            echo "path=$(command -v chromium)" >> "$GITHUB_OUTPUT"
+          else
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends chromium
+            echo "path=$(command -v chromium)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Installer les dépendances Node.js
+        working-directory: ${{ steps.root.outputs.dir }}
+        run: npm ci
+
+      - name: Traiter les commandes payées en attente
+        working-directory: ${{ steps.root.outputs.dir }}
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PUBLIC_BASE_URL: ${{ secrets.PUBLIC_BASE_URL }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          RECEIPT_SECRET: ${{ secrets.RECEIPT_SECRET }}
+          CHROME_PATH: ${{ steps.chrome.outputs.path }}
+          PYTHON_BIN: python3
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Secrets GitHub Actions non encore configurés (DATABASE_URL manquant). Arrêt propre."
+            exit 0
+          fi
+          export PIPER_BIN="$HOME/.cache/mpa-piper/bin/piper"
+          export PIPER_MODEL_PATH="$HOME/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx"
+          npm run worker:once
