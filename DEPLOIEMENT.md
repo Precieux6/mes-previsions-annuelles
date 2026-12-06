@@ -12,12 +12,25 @@ Ordre impératif : base de données, stockage, worker, API et application, puis 
 2. Créer un jeton d'API R2 avec lecture et écriture sur ce bucket.
 3. Noter l'adresse S3 du compte (`https://<id-compte>.r2.cloudflarestorage.com`).
 
-## 3. Railway ou Hugging Face Spaces (worker de production)
-1. Créer un service depuis le dépôt Git (`Dockerfile` pour Railway, `.dockerfile` pour Hugging Face Spaces). L'image installe Node, Python, Chromium et Piper.
-2. Renseigner les variables du worker (voir section 6), y compris `WORKER_TOKEN`.
-3. Vérifier au démarrage : le message « Worker « Mes prévisions annuelles » à l'écoute sur le port 7860. » doit apparaître dans les journaux et `GET /` doit répondre `ok`.
-4. Configurer un déclencheur périodique (ex. `cron-job.org` toutes les 1 à 2 minutes) appelant `POST https://<url-worker>/traiter` avec l'en-tête `X-Worker-Token: <WORKER_TOKEN>`.
-5. Piper : vérifier la version et l'URL de la release avant le premier build.
+## 3. Worker intégré via GitHub Actions (gratuit, sans Railway/GCP/Oracle)
+Le projet embarque son propre worker dans `.github/workflows/worker.yml` + `worker/run-once.ts`. Il fonctionne directement depuis votre dépôt GitHub (100 % gratuit, sans carte bancaire).
+
+1. S'assurer que le dossier `.github/workflows/worker.yml` se trouve bien à la racine du dépôt GitHub (ou dans le sous-dossier `mes-previsions-annuelles-main/` si c'est le cas).
+2. Dans votre dépôt GitHub → **Settings → Secrets and variables → Actions → New repository secret**, ajouter les 7 secrets suivants :
+   - `DATABASE_URL`
+   - `PUBLIC_BASE_URL`
+   - `R2_ENDPOINT`
+   - `R2_ACCESS_KEY_ID`
+   - `R2_SECRET_ACCESS_KEY`
+   - `R2_BUCKET`
+   - `RECEIPT_SECRET` (chaîne aléatoire longue, ne jamais changer ensuite)
+3. Pour que la génération démarre **dès la seconde suivant le paiement** (sans attendre le cron de secours toutes les 10 minutes), créer un jeton GitHub (*Fine-grained personal access token*) limité à ce dépôt avec la permission **Actions : Read and write**, puis ajouter sur **Vercel** :
+   - `GITHUB_REPO` = `votre-utilisateur/votre-depot`
+   - `GITHUB_WORKFLOW_TOKEN` = ce jeton GitHub
+   - `GITHUB_WORKFLOW_REF` = `main` (nom de votre branche principale)
+4. Tester le worker manuellement depuis l'onglet **Actions → Worker — Génération PDF & Audios → Run workflow** sur GitHub.
+
+*(Alternative optionnelle : un déploiement Docker HTTP sur Hugging Face Spaces reste possible via `.dockerfile` + `WORKER_URL`/`WORKER_TOKEN`.)*
 
 ## 4. Vercel (application et API)
 1. Importer le dépôt. Framework : Vite.
@@ -33,21 +46,20 @@ Ordre impératif : base de données, stockage, worker, API et application, puis 
 
 | Variable | Où | Rôle |
 |---|---|---|
-| `DATABASE_URL` | Vercel, Railway | Connexion PostgreSQL (Supabase) |
+| `DATABASE_URL` | Vercel, GitHub Secrets | Connexion PostgreSQL (Supabase) |
 | `FEDAPAY_SECRET_KEY` | Vercel | Clé secrète FedaPay |
 | `FEDAPAY_ENV` | Vercel | `sandbox` ou `live` |
-| `PUBLIC_BASE_URL` | Vercel, Railway | Adresse publique du site |
-| `R2_ENDPOINT` | Vercel, Railway | Adresse S3 du compte R2 |
-| `R2_ACCESS_KEY_ID` | Vercel, Railway | Identifiant du jeton R2 |
-| `R2_SECRET_ACCESS_KEY` | Vercel, Railway | Clé secrète du jeton R2 |
-| `R2_BUCKET` | Vercel, Railway | Nom du bucket |
-| `RECEIPT_SECRET` | Railway | Clé des codes de vérification (ne jamais changer ensuite) |
-| `WORKER_URL` | Vercel (optionnel) | URL publique du worker pour lancer le traitement dès le paiement |
-| `WORKER_TOKEN` | Railway, Vercel (optionnel) | Jeton secret protégeant `POST /traiter` (`X-Worker-Token`) |
-| `PIPER_BIN` | Railway | Chemin de Piper (`/opt/piper/piper`) |
-| `PIPER_MODEL_PATH` | Railway | Chemin du modèle voix |
-| `CHROME_PATH` | Railway | Chemin de Chromium |
-| `PYTHON_BIN` | Railway | `python3` |
+| `PUBLIC_BASE_URL` | Vercel, GitHub Secrets | Adresse publique du site |
+| `R2_ENDPOINT` | Vercel, GitHub Secrets | Adresse S3 du compte R2 |
+| `R2_ACCESS_KEY_ID` | Vercel, GitHub Secrets | Identifiant du jeton R2 |
+| `R2_SECRET_ACCESS_KEY` | Vercel, GitHub Secrets | Clé secrète du jeton R2 |
+| `R2_BUCKET` | Vercel, GitHub Secrets | Nom du bucket |
+| `RECEIPT_SECRET` | GitHub Secrets | Clé des codes de vérification (ne jamais changer ensuite) |
+| `GITHUB_REPO` | Vercel | Dépôt GitHub (`utilisateur/depot`) pour déclencher le worker au paiement |
+| `GITHUB_WORKFLOW_TOKEN` | Vercel | Jeton GitHub (*Actions: Read and write*) pour lancer `worker.yml` |
+| `GITHUB_WORKFLOW_REF` | Vercel (optionnel) | Branche GitHub (défaut : `main`) |
+| `WORKER_URL` | Vercel (optionnel) | URL d'un worker HTTP alternatif (HF Spaces / Docker) |
+| `WORKER_TOKEN` | Optionnel (Docker) | Jeton secret protégeant `POST /traiter` (`X-Worker-Token`) |
 
 Ne jamais écrire ces valeurs dans le dépôt. Utiliser `.env.example` comme modèle, sans les valeurs réelles.
 

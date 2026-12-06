@@ -55,13 +55,32 @@ export async function confirmerPaiement(transactionId: string): Promise<EtatPaie
       [local.order_id]
     );
     await client.query('COMMIT');
-    // Déclenchement immédiat optionnel du worker (en plus du cron périodique)
+    // Déclenchement immédiat optionnel du worker HTTP (HF Spaces / Docker)
     const workerUrl = process.env.WORKER_URL?.replace(/\/$/, '');
     const workerToken = process.env.WORKER_TOKEN;
     if (workerUrl && workerToken) {
       fetch(`${workerUrl}/traiter`, {
         method: 'POST',
         headers: { 'X-Worker-Token': workerToken },
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => {});
+    }
+    // Déclenchement immédiat du mini-worker intégré GitHub Actions
+    const ghRepo = process.env.GITHUB_REPO?.trim();
+    const ghToken = process.env.GITHUB_WORKFLOW_TOKEN?.trim();
+    const ghRef = process.env.GITHUB_WORKFLOW_REF?.trim() || 'main';
+    const ghWorkflow = process.env.GITHUB_WORKFLOW_FILE?.trim() || 'worker.yml';
+    if (ghRepo && ghToken) {
+      fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows/${ghWorkflow}/dispatches`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${ghToken}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+          'User-Agent': 'mes-previsions-annuelles-vercel',
+        },
+        body: JSON.stringify({ ref: ghRef }),
         signal: AbortSignal.timeout(3000),
       }).catch(() => {});
     }
