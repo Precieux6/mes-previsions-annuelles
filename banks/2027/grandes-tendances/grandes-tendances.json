@@ -1,5 +1,6 @@
 {
   "titre": "Grandes tendances 2027",
+  "note": "Référence secondaire. Le worker lit contenu/2027/commun.json. Toute modification doit être répercutée dans commun.json.",
   "sections": [
     {
       "titre": "Une année de maturation et d'ajustement",
@@ -31,7 +32,7 @@
     },
     {
       "titre": "Mercure : la pensée et la parole",
-      "texte": "Mercure, planète de la communication, rétrograde trois fois : du 10 février au 4 mars, du 12 juin au 6 juillet, puis du 9 au 30 octobre. Ces périodes invitent à relire les contrats, vérifier les informations et confirmer les décisions avant de les transmettre. Elles sont aussi propices à la réflexion et à la révision de ce qui a été écrit."
+      "texte": "Mercure, planète de la communication, rétrograde trois fois : du 10 février au 4 mars, du 11 ou 12 juin au 5 ou 6 juillet, puis du 8 au 29 octobre (dates à deux jours près). Ces périodes invitent à relire les contrats, vérifier les informations et confirmer les décisions avant de les transmettre. Elles sont aussi propices à la réflexion et à la révision de ce qui a été écrit."
     },
     {
       "titre": "Les éclipses : deux axes à observer",
@@ -39,7 +40,7 @@
     },
     {
       "titre": "Les signes les plus concernés",
-      "texte": "**Le Bélier** vit une année de structuration. Saturne et Neptune dans son signe demandent de poser un cadre à son élan, et Mars en début d'année invite à ralentir pour mieux agir.\n\n**Le Verseau** est au cœur de la transformation. Pluton dans son signe ouvre une période de réinvention personnelle, avec un rythme soutenu et de nouvelles opportunités de collaboration.\n\n**Les Gémeaux** sont portés par Uranus dans leur signe. L'année est riche en idées et en changements ; elle appelle à alterner élan et récupération pour garder la clarté.\n\n**Le Lion et la Vierge** bénéficient de Jupiter. Le Lion connaît un début d'année de visibilité, puis un temps de consolidation. La Vierge vit un ralentissement en début d'année, suivi d'une période de reconnaissance dès juillet.\n\n**La Balance** est au centre de la question des engagements. Saturne en opposition invite à clarifier les accords et à poser des limites saines dans les relations.\n\n**Le Scorpion et le Capricorne** sont sensibles aux transformations de leurs bases : Pluton en carré pour le Scorpion, Saturne en carré pour le Capricorne. Ce sont des années de réorganisation, qui ouvrent ensuite vers de nouvelles perspectives."
+      "texte": "Le Bélier vit une année de structuration. Saturne et Neptune dans son signe demandent de poser un cadre à son élan, et Mars en début d'année invite à ralentir pour mieux agir.\n\nLe Verseau est au cœur de la transformation. Pluton dans son signe ouvre une période de réinvention personnelle, avec un rythme soutenu et de nouvelles opportunités de collaboration.\n\nLes Gémeaux sont portés par Uranus dans leur signe. L'année est riche en idées et en changements ; elle appelle à alterner élan et récupération pour garder la clarté.\n\nLe Lion et la Vierge bénéficient de Jupiter. Le Lion connaît un début d'année de visibilité, puis un temps de consolidation. La Vierge vit un ralentissement en début d'année, suivi d'une période de reconnaissance dès juillet.\n\nLa Balance est au centre de la question des engagements. Saturne en opposition invite à clarifier les accords et à poser des limites saines dans les relations.\n\nLe Scorpion et le Capricorne sont sensibles aux transformations de leurs bases : Pluton en carré pour le Scorpion, Saturne en carré pour le Capricorne. Ce sont des années de réorganisation, qui ouvrent ensuite vers de nouvelles perspectives."
     },
     {
       "titre": "Ce qu'il faut retenir",
