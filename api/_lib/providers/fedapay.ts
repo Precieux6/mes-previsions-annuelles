@@ -12,6 +12,7 @@ const http = () =>
     timeout: 15000,
   });
 
+/** Enveloppe de réponse FedaPay : selon la version de l'API, la transaction est imbriquée. */
 function unwrap(data: any): any {
   if (!data || typeof data !== 'object') return {};
   return (
@@ -33,23 +34,22 @@ function extractPaymentUrl(jetonData: any): string | undefined {
     jetonData.token_data ??
     jetonData.data ??
     jetonData;
-  return (
-    nested?.url ??
-    nested?.payment_url ??
-    jetonData?.url ??
-    jetonData?.payment_url
-  );
+  return nested?.url ?? nested?.payment_url ?? jetonData?.url ?? jetonData?.payment_url;
 }
 
-function normalizePhoneNumber(rawPhone?: string): string | undefined {
-  if (!rawPhone) return undefined;
-  let digits = rawPhone.replace(/\D/g, '');
-  if (!digits) return undefined;
-  // Si un indicatif 229 est présent avec un numéro béninois à 10 chiffres (ex: 22901XXXXXXXX), on garde le numéro local ou format propre
-  if (digits.startsWith('229') && digits.length > 10) {
-    digits = digits.slice(3);
-  }
-  return digits;
+/**
+ * Numéro béninois au format attendu par FedaPay : sans indicatif 229 ni zéro initial.
+ * Exemple : +229 01 42 52 42 83 → 14252483 (8 chiffres, format local à 8 chiffres).
+ * Renvoie undefined si le numéro n'est pas exploitable.
+ */
+export function normaliserTelephoneBenin(brut: string): string | undefined {
+  let chiffres = brut.replace(/\D/g, '');
+  if (chiffres.startsWith('00229')) chiffres = chiffres.slice(5);
+  else if (chiffres.startsWith('229') && chiffres.length > 8) chiffres = chiffres.slice(3);
+  // Ancien plan à 8 chiffres précédé d'un 0 : on garde les 8 derniers chiffres.
+  if (chiffres.length === 9 && chiffres.startsWith('0')) chiffres = chiffres.slice(1);
+  if (chiffres.length > 8) chiffres = chiffres.slice(-8);
+  return chiffres.length >= 8 ? chiffres : undefined;
 }
 
 export interface TransactionParams {
@@ -64,27 +64,19 @@ export interface TransactionParams {
 export async function creerTransaction(p: TransactionParams, callbackUrl: string) {
   const parts = p.nomClient.trim().split(/\s+/);
   const prenom = parts[0] || 'Client';
-  const nom = parts.slice(1).join(' ') || 'Precieux';
+  const nom = parts.slice(1).join(' ') || prenom;
 
-  // Détermination du téléphone pour FedaPay
-  const rawPhone =
-    p.paymentPhone || p.phone || (!p.contact.includes('@') ? p.contact : '');
-  const cleanPhone = normalizePhoneNumber(rawPhone);
-
-  // Détermination de l'e-mail
-  let emailVal = p.email?.trim();
-  if (!emailVal && p.contact.includes('@')) {
-    const found = p.contact
-      .split(/[·,|;]/)
-      .map((part) => part.trim())
-      .find((part) => part.includes('@'));
-    if (found) emailVal = found;
-  }
-  if (!emailVal) {
-    emailVal = 'client@mesprevisions.bj';
+  const telephone = normaliserTelephoneBenin(p.paymentPhone || p.phone || '');
+  if (!telephone) {
+    throw new Error('Numéro de paiement non exploitable pour FedaPay.');
   }
 
-  const payload: Record<string, any> = {
+  const email = p.email?.trim();
+  if (!email || !email.includes('@')) {
+    throw new Error('Adresse e-mail client absente : la transaction ne peut pas être créée.');
+  }
+
+  const payload = {
     description: `${PAYMENT_CONFIG.produit} (${p.reference})`,
     amount: Math.round(Number(PAYMENT_CONFIG.prix)),
     currency: { iso: PAYMENT_CONFIG.devise },
@@ -93,25 +85,17 @@ export async function creerTransaction(p: TransactionParams, callbackUrl: string
     customer: {
       firstname: prenom,
       lastname: nom,
-      email: emailVal,
+      email,
+      phone_number: { number: telephone, country: PAYMENT_CONFIG.pays },
     },
   };
-
-  if (cleanPhone) {
-    payload.customer.phone_number = {
-      number: cleanPhone,
-      country: String(PAYMENT_CONFIG.pays || 'bj').toLowerCase(),
-    };
-  }
 
   const { data } = await http().post('/transactions', payload);
   const transaction = unwrap(data);
   const rawId = transaction?.id;
 
   if (rawId === undefined || rawId === null || String(rawId).trim() === '') {
-    throw new Error(
-      `ID de transaction FedaPay manquant dans la réponse : ${JSON.stringify(data)}`
-    );
+    throw new Error(`ID de transaction FedaPay manquant : ${JSON.stringify(data)}`);
   }
 
   const id = String(rawId);
@@ -119,15 +103,10 @@ export async function creerTransaction(p: TransactionParams, callbackUrl: string
   const paymentUrl = extractPaymentUrl(jeton);
 
   if (!paymentUrl) {
-    throw new Error(
-      `FedaPay n'a pas renvoyé d'URL de paiement : ${JSON.stringify(jeton)}`
-    );
+    throw new Error(`FedaPay n'a pas renvoyé d'URL de paiement : ${JSON.stringify(jeton)}`);
   }
 
-  return {
-    transactionId: id,
-    paymentUrl: String(paymentUrl),
-  };
+  return { transactionId: id, paymentUrl: String(paymentUrl) };
 }
 
 export async function verifierTransaction(id: string) {
@@ -139,15 +118,18 @@ export async function verifierTransaction(id: string) {
   const t = unwrap(data);
 
   if (!t?.id) {
-    throw new Error(
-      `Transaction FedaPay introuvable dans la réponse : ${JSON.stringify(data)}`
-    );
+    throw new Error(`Transaction FedaPay introuvable : ${JSON.stringify(data)}`);
+  }
+
+  const montant = Number(t.amount);
+  if (!Number.isFinite(montant)) {
+    throw new Error(`Montant FedaPay illisible pour la transaction ${id}.`);
   }
 
   return {
     id: String(t.id),
     status: String(t.status ?? ''),
-    amount: Number(t.amount),
+    amount: montant,
     currency: String(t.currency?.iso ?? ''),
     reference: t.custom_metadata?.reference as string | undefined,
     raw: data,
