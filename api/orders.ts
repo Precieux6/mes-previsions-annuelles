@@ -33,51 +33,58 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         [reference, tokenHash, fullName, birthdate ?? null, contact, signId]
       );
       orderId = o.rows[0].id;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Création de commande impossible :', err);
       return res.status(500).json({
-        error: 'Erreur de connexion à la base de données. Veuillez vérifier la variable DATABASE_URL dans vos paramètres Vercel.',
+        error: 'Impossible d’enregistrer la commande pour le moment. Veuillez réessayer dans un instant.',
       });
     }
 
     let paiement;
     try {
       paiement = await creerTransaction(
-        {
-          reference,
-          nomClient: fullName,
-          contact,
-          phone,
-          email,
-          paymentPhone,
-        },
+        { reference, nomClient: fullName, contact, phone, email, paymentPhone },
         `${publicBaseUrl()}/api/return?ref=${reference}`
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
+      // Le détail du prestataire reste dans les journaux, jamais dans la réponse publique.
       console.error('Passerelle FedaPay indisponible :', err);
-      await pool.query(`UPDATE orders SET status = 'failed' WHERE id = $1`, [orderId]).catch(() => {});
+      await pool
+        .query(`UPDATE orders SET status = 'failed' WHERE id = $1`, [orderId])
+        .catch((e) => console.error('Passage de la commande en échec impossible :', e));
       return res.status(502).json({
         error:
-          err?.response?.data?.message ||
-          'La passerelle de paiement FedaPay est temporairement indisponible. Veuillez vérifier vos clés API FedaPay ou réessayer dans un instant.',
+          'Le service de paiement est temporairement indisponible. Veuillez réessayer dans un instant.',
       });
     }
 
-    await pool.query(
-      `INSERT INTO payments (order_id, provider, transaction_id, amount, currency, status)
-       VALUES ($1, 'fedapay', $2, $3, $4, 'pending')`,
-      [orderId, paiement.transactionId, PAYMENT_CONFIG.prix, PAYMENT_CONFIG.devise]
-    );
+    try {
+      await pool.query(
+        `INSERT INTO payments (order_id, provider, transaction_id, amount, currency, status)
+         VALUES ($1, 'fedapay', $2, $3, $4, 'pending')`,
+        [orderId, paiement.transactionId, PAYMENT_CONFIG.prix, PAYMENT_CONFIG.devise]
+      );
+    } catch (err: unknown) {
+      // La transaction existe chez FedaPay mais n'est pas tracée : la commande est marquée en échec
+      // pour éviter une facturation sans suivi. À rapprocher manuellement si un paiement arrive.
+      console.error('Enregistrement du paiement impossible, transaction', paiement.transactionId, err);
+      await pool
+        .query(`UPDATE orders SET status = 'failed' WHERE id = $1`, [orderId])
+        .catch((e) => console.error('Passage de la commande en échec impossible :', e));
+      return res.status(500).json({
+        error: 'Impossible de finaliser la commande pour le moment. Veuillez réessayer dans un instant.',
+      });
+    }
 
     return res.status(200).json({
       reference,
       accessToken: rawToken,
       paymentUrl: paiement.paymentUrl,
     });
-  } catch (globalErr: any) {
+  } catch (globalErr: unknown) {
     console.error('Erreur globale orders handler :', globalErr);
     return res.status(500).json({
-      error: globalErr?.message || 'Une erreur inattendue est survenue lors de la création de la commande.',
+      error: 'Une erreur inattendue est survenue lors de la création de la commande.',
     });
   }
 }
