@@ -1,74 +1,51 @@
+# Worker HTTP « Mes prévisions annuelles » — Hugging Face Spaces (SDK Docker) ou tout hébergeur Docker.
+# Les versions de Piper et de la voix doivent rester identiques à celles de .github/workflows/worker.yml.
 FROM node:20-bookworm-slim
 
-# Installation des dépendances système (Python 3, Chromium et bibliothèques requises par Puppeteer)
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Chromium et Python 3 ; les bibliothèques système de Chromium sont installées automatiquement par apt.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 \
-    python3-pip \
-    chromium \
-    ca-certificates \
-    curl \
-    tar \
-    fonts-liberation \
-    libasound2 \
-    libatk-bridge2.0-0 \
-    libatk1.0-0 \
-    libcairo2 \
-    libcups2 \
-    libdbus-1-3 \
-    libexpat1 \
-    libfontconfig1 \
-    libgbm1 \
-    libglib2.0-0 \
-    libgtk-3-0 \
-    libnspr4 \
-    libnss3 \
-    libpango-1.0-0 \
-    libpangocairo-1.0-0 \
-    libx11-6 \
-    libx11-xcb1 \
-    libxcb1 \
-    libxcomposite1 \
-    libxcursor1 \
-    libxdamage1 \
-    libxext6 \
-    libxfixes3 \
-    libxi6 \
-    libxrandr2 \
-    libxrender1 \
-    libxss1 \
-    libxtst6 \
+      python3 chromium ca-certificates curl fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
-# Installation du binaire Piper TTS (synthèse vocale locale)
-RUN mkdir -p /opt/piper \
-    && curl -sL https://github.com/rhasspy/piper/releases/download/v1.2.0/piper_linux_x86_64.tar.gz | tar -xz -C /opt/piper --strip-components=1 \
-    && chmod +x /opt/piper/piper
+# Piper TTS (même version que le workflow GitHub Actions)
+ARG PIPER_VERSION=v1.2.0
+RUN curl -fsSL -o /tmp/piper.tar.gz \
+      https://github.com/rhasspy/piper/releases/download/${PIPER_VERSION}/piper_linux_x86_64.tar.gz \
+    && mkdir -p /opt/piper \
+    && tar -xzf /tmp/piper.tar.gz -C /opt/piper --strip-components=1 \
+    && chmod +x /opt/piper/piper \
+    && rm /tmp/piper.tar.gz
 
-# Téléchargement du modèle de voix française (siwis-medium)
+# Voix française siwis (même révision que le workflow GitHub Actions)
 RUN mkdir -p /app/models \
-    && curl -sL https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx -o /app/models/fr_FR-siwis-medium.onnx \
-    && curl -sL https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json -o /app/models/fr_FR-siwis-medium.onnx.json
+    && curl -fsSL -o /app/models/fr_FR-siwis-medium.onnx \
+       https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx \
+    && curl -fsSL -o /app/models/fr_FR-siwis-medium.onnx.json \
+       https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json
+
+# Utilisateur non root (exigé par Hugging Face Spaces)
+RUN useradd -m -u 1000 user
 
 WORKDIR /app
 
-# Variables d'environnement par défaut dans le conteneur
-ENV NODE_ENV=production
-ENV PORT=7860
-ENV CHROME_PATH=/usr/bin/chromium
-ENV PIPER_BIN=/opt/piper/piper
-ENV PIPER_MODEL_PATH=/app/models/fr_FR-siwis-medium.onnx
-ENV PYTHON_BIN=python3
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
-
-# Installation des dépendances Node.js
+# Installation avant de fixer NODE_ENV : les devDependencies (dont tsx) sont nécessaires au lancement.
 COPY package*.json ./
 RUN npm ci
 
-# Copie de l'ensemble du projet
 COPY . .
+RUN chown -R user:user /app
 
+ENV NODE_ENV=production \
+    PORT=7860 \
+    PIPER_BIN=/opt/piper/piper \
+    PIPER_MODEL_PATH=/app/models/fr_FR-siwis-medium.onnx \
+    CHROME_PATH=/usr/bin/chromium \
+    PYTHON_BIN=python3 \
+    PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+
+USER user
 EXPOSE 7860
 
-# Lancement du worker en écoute continue
 CMD ["npm", "run", "worker"]
