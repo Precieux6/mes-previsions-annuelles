@@ -721,7 +721,9 @@ function Suivi({ reference }: { reference: string }) {
     sign: order?.sign_id && order.sign_id !== 'nom_seul' ? order.sign_id : undefined,
     prestation: 'Prévision annuelle 2027',
     total: Number(order?.amount || 5000),
-    verifyUrl: `${window.location.origin}/suivi?ref=${order?.reference || reference}`,
+    verifyUrl: order?.verify_code
+  ? `${window.location.origin}/verifier?code=${order.verify_code}`
+  : `${window.location.origin}/suivi?ref=${order?.reference || reference}`,
     organizer: 'Monsieur Folly Valère TOSSOU',
     signatureText: 'A votre service...',
   };
