@@ -4,3 +4,4 @@ dist
 .env.local
 .vercel
 __pycache__
+test-output/
