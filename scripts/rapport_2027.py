@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from assemble_2027 import assembler, DOMS
 from conseils_2027 import conseils_mensuels, publiable, est_conseil, VALIDES
-from tonalites_2027 import NOMBRE_VERS_REGISTRE, norm
+from tonalites_2027 import registre_du_nombre, norm, reduire_nombre
 from revelation_2027 import revelation
 from profil_spirituel import analyser_profil_spirituel
 
@@ -118,28 +118,28 @@ def rapport(entree: dict) -> dict:
             raise ValueError(f"Signe inconnu : {signe}")
         apd = annee_personnelle(date)
         mode, cycle = "date", "personnel"
-        ap = apd["reduit"]
+        ap = reduire_nombre(apd["reduit"])
         element = ELEMENT[signe]
     else:
         # Sans date : cycle universel, lu en double (11 maître, réduit à 2).
         apd = dict(UNIVERSELLE)
         mode, cycle = "nom", "universel"
-        ap = UNIVERSELLE["reduit"]
+        ap = reduire_nombre(UNIVERSELLE["reduit"])
         signe, element = None, None
-              
+
     mois_sortie = []
     for m in range(1, 13):
         id_mois = f"2027-{m:02d}"
         with open(os.path.join(BANQUES, f"{id_mois}.json"), encoding="utf-8") as f:
             doc = json.load(f)
-        mp = reduire(ap + m)
+        mp = reduire_nombre(ap + m)
         if mode == "date":
             profil = {"annee_personnelle": ap, "mois_personnel": mp, "date_naissance": date,
                       "nombre_nom": nb["expression"]}
             tendances = assembler(doc, signe, 10, m, profil)
             conseils = publiable(conseils_mensuels(doc, signe, profil))
         else:
-            regs = [NOMBRE_VERS_REGISTRE[mp], NOMBRE_VERS_REGISTRE[nb["expression"]]]
+            regs = [registre_du_nombre(mp), registre_du_nombre(nb["expression"])]
             tendances = tendances_nom(doc, regs, f"nom|{graine}|{m}")
             conseils = conseils_nom(doc, regs, f"conseil|{graine}|{m}")
         mois_sortie.append({
