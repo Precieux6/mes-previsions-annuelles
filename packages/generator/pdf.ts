@@ -1,4 +1,4 @@
-// Document éditorial de 26 pages : couverture, grandes tendances, page centrale (thème natal + transits),
+// Document éditorial de 28 pages : couverture, grandes tendances, page centrale (thème natal + transits),
 // thèmes, cycles personnels, révélation, profil sacré & synthèse du signe, anges, conseils & synthèse, 12 mois.
 // Chaque page a une hauteur fixe : un débordement fait échouer la génération.
 import puppeteer from 'puppeteer-core';
@@ -6,7 +6,7 @@ import { PDFDocument } from 'pdf-lib';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 
-export const NB_PAGES = 26;
+export const NB_PAGES = 28;
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
   'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -340,17 +340,17 @@ function pageMoisUnique(m: MoisDonnees, n: number): string {
     ${pied(n)}`);
 }
 
-/** Assemble le document (26 pages) :
- *  1 couverture, 2 grandes tendances, 1 page centrale, 2 thèmes, 2 cycles personnels,
- *  1 révélation, 2 profil sacré & synthèse signe, 1 anges, 2 conseils & synthèse, 12 mois = 26. */
+/** Assemble le document (28 pages) :
+ *  1 couverture, 3 grandes tendances, 1 page centrale, 3 thèmes, 2 cycles personnels,
+ *  1 révélation, 2 profil sacré & synthèse signe, 1 anges, 2 conseils & synthèse, 12 mois = 28. */
 export function construireHtml(d: DonneesPDF): string {
   const pages: string[] = [couverture(d)];
   let n = 2;
   const ajouter = (lot: string[]) => { pages.push(...lot); n += lot.length; };
 
-  ajouter(sectionEnPages('Grandes tendances 2027', itemsGrandes(d.commun.grandes), 2, n));
+  ajouter(sectionEnPages('Grandes tendances 2027', itemsGrandes(d.commun.grandes), 3, n));
   ajouter([pageCentrale(d, n)]);
-  ajouter(sectionEnPages("Tendances de l'année par thème", itemsThematiques(d.commun.thematiques), 2, n));
+  ajouter(sectionEnPages("Tendances de l'année par thème", itemsThematiques(d.commun.thematiques), 3, n));
   ajouter(sectionEnPages('Année personnelle et cycle universel',
     [{ k: 'p' as const, t: joindrePhrases(d.commun.cycles) }], 2, n));
   ajouter(sectionEnPages('Votre révélation annuelle 2027',
