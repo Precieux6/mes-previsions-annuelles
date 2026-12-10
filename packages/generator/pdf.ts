@@ -1,6 +1,6 @@
-// Document éditorial de 24 pages : couverture, grandes tendances (3p), repères astro/numérologie (1p),
+// Document éditorial de 28 pages : couverture, grandes tendances (3p), repères astro/numérologie (1p),
 // thèmes (3p), année personnelle & cycle (2p), révélation + profil sacré + synthèse sur 1 page (1p),
-// anges en tableau (1p), 12 mois = 24.
+// anges en tableau (1p), archanges (4p), 12 mois = 28.
 //
 // Principe de mise en page (v2) :
 //  - le TypeScript ne fait plus de « répartition au jugé » par nombre de caractères ;
@@ -15,8 +15,9 @@ import puppeteer from 'puppeteer-core';
 import { PDFDocument } from 'pdf-lib';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
+import { pagesArchanges, type ContenuArchanges } from './sections_archanges.js';
 
-export const NB_PAGES = 24;
+export const NB_PAGES = 28;
 /** Sous ce taux de remplissage, une page est signalée dans les logs comme « trop vide ». */
 const SEUIL_PAGE_VIDE = 0.6;
 /** Longueur maximale d'un bloc de texte (en caractères) avant découpe en paragraphes. */
@@ -92,6 +93,7 @@ export interface ContenuCommun {
   thematiques: Array<{ libelle: string; phrases: string[] }>;
   cycles: string[];
   anges: string[];
+  archanges?: ContenuArchanges;
   conseils_generaux: string[];
   synthese: string[];
 }
@@ -656,9 +658,9 @@ function pageMoisUnique(m: MoisDonnees, n: number, nomBeneficiaire: string): str
 /*  Assemblage                                                         */
 /* ------------------------------------------------------------------ */
 
-/** Assemble le document (24 pages) :
+/** Assemble le document (28 pages) :
  *  1 couverture, 3 grandes tendances, 1 repères astro/numérologie, 3 thèmes, 2 cycles personnels,
- *  1 révélation + profil sacré + synthèse fusionnés, 1 anges en tableau, 12 mois = 24. */
+ *  1 révélation + profil sacré + synthèse fusionnés, 1 anges en tableau, 4 archanges, 12 mois = 28. */
 export function construireHtml(d: DonneesPDF): string {
   const profil = d.rapport.profil;
   const nomBeneficiaire = profil.nom;
@@ -672,6 +674,9 @@ export function construireHtml(d: DonneesPDF): string {
   ajouter(sectionFlux('cycles', 'Année personnelle et cycle universel', itemsCycles(d.commun.cycles, profil.annee_personnelle), 2, n, nomBeneficiaire));
   ajouter([pageRevelationEtSyntheseUnique(d, n)]);
   ajouter([pageAnges(d.commun.anges, n, nomBeneficiaire)]);
+  if (d.commun.archanges) {
+    ajouter(pagesArchanges(d.commun.archanges, n, NB_PAGES));
+  }
 
   for (const m of d.rapport.mois) {
     ajouter([pageMoisUnique(m, n, nomBeneficiaire)]);
