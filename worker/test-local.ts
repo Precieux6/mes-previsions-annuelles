@@ -11,6 +11,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { getNatalSnapshot, getTropicalSnapshot } from '../packages/engine/tropical.js';
 import { genererPdf, NB_PAGES, type ContenuCommun, type DonneesPDF, type Rapport } from '../packages/generator/pdf.js';
+import type { ContenuArchanges } from '../packages/generator/sections_archanges.js';
 import { genererAudios, type Piste } from '../packages/generator/audio.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -126,6 +127,11 @@ function lireCommunLocal(): ContenuCommun {
   const sy = sec('synthese');
   const anges = JSON.parse(readFileSync(join(ROOT, 'contenu', '2027', 'anges_2027.json'), 'utf8')).anges as
     Array<{ nom: string; debut: string; fin: string }>;
+  const arch = JSON.parse(readFileSync(join(ROOT, 'contenu', '2027', 'archanges.json'), 'utf8')) as
+    ContenuArchanges & { statut: string };
+  if (!['valide', 'valide_par_delegation'].includes(arch.statut)) {
+    throw new Error('Section archanges non validée.');
+  }
   const fmt = (iso: string) => `${Number(iso.slice(8, 10))} ${MOIS_FR[Number(iso.slice(5, 7)) - 1]}`;
   return {
     grandes: {
@@ -137,6 +143,7 @@ function lireCommunLocal(): ContenuCommun {
     thematiques: th.themes.map((t: { libelle: string; phrases: string[] }) => ({ libelle: t.libelle, phrases: t.phrases })),
     cycles: cy.paragraphes,
     anges: anges.map((a) => `${a.nom} : du ${fmt(a.debut)} au ${fmt(a.fin)}`),
+    archanges: arch,
     conseils_generaux: cg.phrases,
     synthese: sy.paragraphes ?? [],
   };
