@@ -44,5 +44,13 @@ def registres_du_texte(texte: str) -> list:
     return [r for r in REGISTRES if _MOTS_COMPILES[r].search(n)]
 
 
+def reduire_nombre(n: int) -> int:
+    """Réduit un nombre à un chiffre (11 -> 2, 22 -> 4, 33 -> 6), y compris les nombres maîtres."""
+    while n > 9:
+        n = sum(int(c) for c in str(n))
+    return n
+
+
 def registre_du_nombre(n: int) -> str:
-    return NOMBRE_VERS_REGISTRE[n]
+    """Registre associé à un nombre personnel. Les nombres maîtres sont réduits avant la recherche."""
+    return NOMBRE_VERS_REGISTRE[reduire_nombre(n)]
