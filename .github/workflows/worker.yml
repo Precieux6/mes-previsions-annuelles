@@ -10,6 +10,14 @@ concurrency:
   group: worker-orders
   cancel-in-progress: false
 
+env:
+  # Tag de release Piper qui contient bien l'archive piper_linux_x86_64.tar.gz
+  PIPER_VERSION: '2023.11.14-2'
+  # Révision de la bibliothèque de voix Hugging Face
+  PIPER_VOICE_REV: 'v1.0.0'
+  # Changer cette valeur force une nouvelle installation (et invalide le cache)
+  PIPER_CACHE_KEY: 'piper-2023.11.14-2-fr_FR-siwis-medium-v2'
+
 jobs:
   traiter-commandes:
     runs-on: ubuntu-latest
@@ -17,11 +25,12 @@ jobs:
 
     steps:
       - name: Récupérer le dépôt
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Détecter le dossier racine du projet
         id: root
         run: |
+          set -euo pipefail
           if [ -f "package.json" ]; then
             echo "dir=." >> "$GITHUB_OUTPUT"
           elif [ -f "mes-previsions-annuelles-main/package.json" ]; then
@@ -32,7 +41,7 @@ jobs:
           fi
 
       - name: Configurer Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '20'
 
@@ -41,29 +50,41 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/mpa-piper
-          key: piper-v1.2.0-fr_FR-siwis-medium-v1
+          key: ${{ env.PIPER_CACHE_KEY }}
 
       - name: Installer Piper TTS et le modèle de voix si absent du cache
         if: steps.cache-piper.outputs.cache-hit != 'true'
         run: |
-          mkdir -p ~/.cache/mpa-piper/bin ~/.cache/mpa-piper/models
-          curl -fsSL https://github.com/rhasspy/piper/releases/download/v1.2.0/piper_linux_x86_64.tar.gz \
-            | tar -xz -C ~/.cache/mpa-piper/bin --strip-components=1
-          chmod +x ~/.cache/mpa-piper/bin/piper
-          curl -fsSL https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx \
-            -o ~/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx
-          curl -fsSL https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json \
-            -o ~/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx.json
+          set -euo pipefail
+          DEST="$HOME/.cache/mpa-piper"
+          rm -rf "$DEST"
+          mkdir -p "$DEST/bin" "$DEST/models"
+
+          # Binaire Piper : téléchargement dans un fichier, puis extraction (un échec est visible tout de suite)
+          curl -fsSL "https://github.com/rhasspy/piper/releases/download/${PIPER_VERSION}/piper_linux_x86_64.tar.gz" \
+            -o /tmp/piper.tar.gz
+          tar -xzf /tmp/piper.tar.gz -C "$DEST/bin" --strip-components=1
+          rm -f /tmp/piper.tar.gz
+          chmod +x "$DEST/bin/piper"
+          test -x "$DEST/bin/piper"
+
+          # Modèle de voix française (fichier .onnx et sa configuration)
+          VOIX="https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_VOICE_REV}/fr/fr_FR/siwis/medium"
+          curl -fsSL "$VOIX/fr_FR-siwis-medium.onnx" -o "$DEST/models/fr_FR-siwis-medium.onnx"
+          curl -fsSL "$VOIX/fr_FR-siwis-medium.onnx.json" -o "$DEST/models/fr_FR-siwis-medium.onnx.json"
+          test -s "$DEST/models/fr_FR-siwis-medium.onnx"
 
       - name: Vérifier Chrome / Chromium sur le runner
         id: chrome
         run: |
+          set -euo pipefail
           if command -v google-chrome >/dev/null 2>&1; then
             echo "path=$(command -v google-chrome)" >> "$GITHUB_OUTPUT"
           elif command -v chromium >/dev/null 2>&1; then
             echo "path=$(command -v chromium)" >> "$GITHUB_OUTPUT"
           else
-            sudo apt-get update && sudo apt-get install -y --no-install-recommends chromium
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends chromium
             echo "path=$(command -v chromium)" >> "$GITHUB_OUTPUT"
           fi
 
@@ -85,10 +106,13 @@ jobs:
           CHROME_PATH: ${{ steps.chrome.outputs.path }}
           PYTHON_BIN: python3
         run: |
+          set -euo pipefail
           if [ -z "$DATABASE_URL" ]; then
             echo "Secrets GitHub Actions non encore configurés (DATABASE_URL manquant). Arrêt propre."
             exit 0
           fi
           export PIPER_BIN="$HOME/.cache/mpa-piper/bin/piper"
           export PIPER_MODEL_PATH="$HOME/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx"
+          test -x "$PIPER_BIN"
+          test -s "$PIPER_MODEL_PATH"
           npm run worker:once
