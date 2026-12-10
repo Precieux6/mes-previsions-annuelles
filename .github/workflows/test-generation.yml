@@ -1,0 +1,93 @@
+name: Test — Génération en ligne (sans paiement)
+
+# Déclenchement uniquement à la main. Aucun secret, aucune écriture en base, aucun envoi sur R2.
+on:
+  workflow_dispatch:
+    inputs:
+      nom:
+        description: 'Nom et prénoms'
+        required: true
+        default: 'TEST Precieux Tresor'
+      date_naissance:
+        description: 'AAAA-MM-JJ (laisser vide pour le mode nom seul)'
+        required: false
+        default: '1990-07-10'
+      signe:
+        description: 'Signe en minuscules (ex. cancer), vide si pas de date'
+        required: false
+        default: 'cancer'
+
+jobs:
+  generer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v5
+
+      - name: Configurer Node.js 20
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - name: Cache Piper TTS & voix française
+        id: cache-piper
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mpa-piper
+          key: piper-2023.11.14-2-fr_FR-siwis-medium-v2
+
+      - name: Installer Piper TTS et la voix si absent du cache
+        if: steps.cache-piper.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          DEST="$HOME/.cache/mpa-piper"
+          rm -rf "$DEST"
+          mkdir -p "$DEST/bin" "$DEST/models"
+          curl -fsSL "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz" -o /tmp/piper.tar.gz
+          tar -xzf /tmp/piper.tar.gz -C "$DEST/bin" --strip-components=1
+          rm -f /tmp/piper.tar.gz
+          chmod +x "$DEST/bin/piper"
+          test -x "$DEST/bin/piper"
+          VOIX="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium"
+          curl -fsSL "$VOIX/fr_FR-siwis-medium.onnx" -o "$DEST/models/fr_FR-siwis-medium.onnx"
+          curl -fsSL "$VOIX/fr_FR-siwis-medium.onnx.json" -o "$DEST/models/fr_FR-siwis-medium.onnx.json"
+          test -s "$DEST/models/fr_FR-siwis-medium.onnx"
+
+      - name: Vérifier Chromium sur le runner
+        id: chrome
+        run: |
+          set -euo pipefail
+          if command -v chromium >/dev/null 2>&1; then
+            echo "path=$(command -v chromium)" >> "$GITHUB_OUTPUT"
+          else
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends chromium
+            echo "path=$(command -v chromium)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Installer les dépendances Node.js
+        run: npm ci
+
+      - name: Générer le document de test
+        env:
+          TEST_NOM: ${{ inputs.nom }}
+          TEST_DATE: ${{ inputs.date_naissance }}
+          TEST_SIGNE: ${{ inputs.signe }}
+          CHROME_PATH: ${{ steps.chrome.outputs.path }}
+          PYTHON_BIN: python3
+          PIPER_BIN: ${{ env.HOME }}/.cache/mpa-piper/bin/piper
+          PIPER_MODEL_PATH: ${{ env.HOME }}/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx
+        run: |
+          set -euo pipefail
+          npx tsx worker/test-local.ts "$TEST_NOM" "$TEST_DATE" "$TEST_SIGNE"
+
+      - name: Publier les fichiers produits
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-generation-${{ github.run_number }}
+          path: test-output/
+          retention-days: 7
+          if-no-files-found: warn
