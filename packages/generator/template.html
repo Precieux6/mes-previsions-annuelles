@@ -21,7 +21,7 @@
     position: relative;
     width: 210mm;
     height: 297mm;
-    padding: 15mm 18mm 22mm 18mm;
+    padding: 15mm 18mm 20mm 18mm;
     overflow: hidden;
     page-break-after: always;
     background: #ffffff;
@@ -147,6 +147,59 @@
     line-height: 1.28;
     margin-bottom: 2.5px;
     break-inside: avoid;
+  }
+
+  /* --- Tableau compact des anges (2 groupes côte à côte) --- */
+  .grille-anges-table {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .grille-anges-table table {
+    margin: 0;
+    font-size: 7.7pt;
+  }
+  .grille-anges-table th,
+  .grille-anges-table td {
+    padding: 2.2px 4.5px;
+    line-height: 1.22;
+  }
+
+  /* --- Page unique fusionnée : Révélation + Profil sacré + Synthèse --- */
+  .page-synthese-unique h3 {
+    margin: 6px 0 2px 0;
+    font-size: 9.6pt;
+  }
+  .page-synthese-unique p {
+    margin: 0 0 4.5px 0;
+    font-size: 8.6pt;
+    line-height: 1.34;
+  }
+  .bloc-repères-sacres {
+    margin: 4px 0 6px 0;
+    padding: 5px 8px;
+    background: #fcfaf4;
+    border-left: 3px solid #c59b27;
+    font-size: 8.3pt;
+    line-height: 1.3;
+  }
+  .grille-synthese-domaines {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 10px;
+    margin-top: 4px;
+  }
+  .carte-synthese-domaine {
+    padding: 4.5px 7px;
+    border: 1px solid #e5dec9;
+    border-radius: 3px;
+    background: #fdfcf9;
+    font-size: 8.2pt;
+    line-height: 1.28;
+  }
+  .carte-synthese-domaine strong {
+    color: #1e1b4b;
   }
 
   /* --- Pages mensuelles --- */
