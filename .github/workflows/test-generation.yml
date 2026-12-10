@@ -36,7 +36,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /home/runner/.cache/mpa-piper
-          key: piper-v1.2.0-fr_FR-siwis-medium-v2
+          key: piper-2023.11.14-2-fr_FR-siwis-medium-v2
 
       - name: Installer Piper TTS et la voix si absents
         run: |
@@ -46,7 +46,7 @@ jobs:
           if [ ! -x "$BIN" ] || [ ! -f "$MODELE" ]; then
             echo "Piper absent ou incomplet : installation."
             mkdir -p /home/runner/.cache/mpa-piper/bin /home/runner/.cache/mpa-piper/models
-            curl -fsSL https://github.com/rhasspy/piper/releases/download/v1.2.0/piper_linux_x86_64.tar.gz \
+            curl -fsSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz \
               | tar -xz -C /home/runner/.cache/mpa-piper/bin --strip-components=1
             chmod +x "$BIN"
             curl -fsSL https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx -o "$MODELE"
