@@ -1,12 +1,12 @@
-// Document éditorial de 25 pages : couverture, grandes tendances (2p), repères astro/numérologie (1p),
-// thèmes (3p), année personnelle & cycle (2p), révélation + profil & synthèse fusionnés (2p), anges (1p), 12 mois.
-// Chaque page a une hauteur fixe : un débordement fait échouer la génération.
+// Document éditorial de 24 pages : couverture, grandes tendances (3p), repères astro/numérologie (1p),
+// thèmes (3p), année personnelle & cycle (2p), révélation + profil sacré + synthèse sur 1 page (1p),
+// anges en tableau (1p), 12 mois = 24.
 import puppeteer from 'puppeteer-core';
 import { PDFDocument } from 'pdf-lib';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 
-export const NB_PAGES = 25;
+export const NB_PAGES = 24;
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
   'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -107,12 +107,12 @@ const pied = (n: number, nomBeneficiaire: string) => `
     </div>
     <div class="pied-bas">Document confidentiel — Page ${n} / ${NB_PAGES}</div>
   </div>`;
-const page = (corps: string) => `<section class="page">${corps}</section>`;
+const page = (corps: string, classeExtra = '') =>
+  `<section class="page${classeExtra ? ` ${classeExtra}` : ''}">${corps}</section>`;
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const joindrePhrases = (phrases: string[]) =>
   phrases.map((x) => x.trim()).filter(Boolean).join(' ');
 
-/** Découpe un texte long en blocs d'environ maxLen caractères (~6–7 lignes) aux fins de phrases. */
 function scinderTexteLong(texte: string, maxLen = 430): string[] {
   const propre = texte.trim();
   if (!propre) return [];
@@ -133,14 +133,12 @@ function scinderTexteLong(texte: string, maxLen = 430): string[] {
   return blocs;
 }
 
-/** Année en double lecture : « 11 (nombre maître), réduit à 2 », ou simplement « 6 ». */
 export function libelleDouble(maitre: number, reduit: number): string {
   return maitre > 9 ? `${maitre} (nombre maître), réduit à ${reduit}` : `${reduit}`;
 }
 
-/** Répartit des éléments sur n pages, en équilibrant la longueur de texte. */
 function repartir(items: Item[], n: number): Item[][] {
-  const poids = (i: Item) => i.t.length + (i.k === 's' ? 60 : 0);
+  const poids = (i: Item) => i.t.length + (i.k === 's' ? 110 : 0);
   const total = items.reduce((s, i) => s + poids(i), 0);
   const cible = total / n;
   const pages: Item[][] = Array.from({ length: n }, () => []);
@@ -154,7 +152,6 @@ function repartir(items: Item[], n: number): Item[][] {
   return pages;
 }
 
-/** Regroupe les phrases en paragraphes aérés de 6–7 lignes maximum (~430 caractères). */
 function rendreFluide(items: Item[]): string {
   const html: string[] = [];
   let tamponParagraphes: string[] = [];
@@ -302,76 +299,117 @@ function pageCentrale(d: DonneesPDF, n: number): string {
     <table><thead><tr><th>Repère</th><th>Valeur</th></tr></thead><tbody>${t}</tbody></table>${pied(n, p.nom)}`);
 }
 
-/** Fusionne Révélation annuelle + Profil sacré & Synthèse du signe pour éviter les pages creuses. */
-function itemsRevelationEtProfil(d: DonneesPDF): Item[] {
+/** Page unique fusionnant Révélation annuelle, Identité sacrée / Fâ et Synthèse du signe. */
+function pageRevelationEtSyntheseUnique(d: DonneesPDF, n: number): string {
   const p = d.rapport.profil;
   const sp = p.spirituel;
   const syn = d.rapport.synthese_signe;
-  const it: Item[] = [];
+  const revBlocs = scinderTexteLong(joindrePhrases(d.rapport.revelation), 460)
+    .slice(0, 2)
+    .map((b) => `<p>${esc(b)}</p>`)
+    .join('');
 
-  if (d.rapport.revelation.length) {
-    it.push({ k: 's', t: 'Révélation annuelle 2027' });
-    for (const bloc of scinderTexteLong(joindrePhrases(d.rapport.revelation), 430)) {
-      it.push({ k: 'p', t: bloc });
-    }
-  }
-
+  let blocSacre = '';
   if (p.mode === 'date' && sp) {
     const archanges = sp.archange_periode
-      ? `${sp.archange} (jour de naissance : ${sp.jour_semaine}) & ${sp.archange_periode.nom} (période)`
-      : `${sp.archange} (jour de naissance : ${sp.jour_semaine})`;
-    it.push({ k: 's', t: 'Identité sacrée & Double influence' });
-    const repères: string[] = [
-      `Archanges régents : ${archanges}`,
-      sp.planete_regente ? `Planète régente : ${sp.planete_regente}` : '',
-      sp.divinite_protectrice ? `Force protectrice : ${sp.divinite_protectrice}` : '',
-      sp.psaume ? `Psaume d'autorité : ${sp.psaume}` : '',
-      sp.couleurs_chance?.length ? `Couleurs de chance : ${sp.couleurs_chance.join(', ')}` : '',
-      sp.animal_porte_bonheur ? `Animal allié : ${sp.animal_porte_bonheur}` : '',
-      sp.chemin_de_vie ? `Chemin de vie numérologique : ${sp.chemin_de_vie}` : '',
-    ].filter(Boolean);
-    if (repères.length) it.push({ k: 'p', t: repères.join(' · ') });
-    if (sp.vigilances_sante) it.push({ k: 'p', t: `Vigilances : ${sp.vigilances_sante}` });
+      ? `${sp.archange} (${sp.jour_semaine}) & ${sp.archange_periode.nom} (période)`
+      : `${sp.archange} (${sp.jour_semaine})`;
+    const ligneRepères = [
+      `Archanges : ${archanges}`,
+      sp.planete_regente ? `Planète : ${sp.planete_regente}` : '',
+      sp.divinite_protectrice ? `Protection : ${sp.divinite_protectrice}` : '',
+      sp.chemin_de_vie ? `Chemin de vie : ${sp.chemin_de_vie}` : '',
+      sp.couleurs_chance?.length ? `Couleurs : ${sp.couleurs_chance.join(', ')}` : '',
+      sp.animal_porte_bonheur ? `Allié : ${sp.animal_porte_bonheur}` : '',
+    ].filter(Boolean).join(' · ');
 
-    if (sp.signe_medji) {
-      it.push({ k: 's', t: `Géomancie Fâ : ${sp.signe_medji.nom} (« ${sp.signe_medji.titre} »)` });
-      if (sp.signe_medji.prophetie) it.push({ k: 'p', t: sp.signe_medji.prophetie.slice(0, 520) });
-      if (sp.signe_medji.conseil_2027) it.push({ k: 'p', t: `Guidance 2027 : ${sp.signe_medji.conseil_2027}` });
-    }
-    if (sp.interdictions?.length) {
-      it.push({ k: 'p', t: `Repères de vigilance : ${sp.interdictions.slice(0, 6).join(' ; ')}.` });
-    }
-    if (syn?.domaines) {
-      it.push({ k: 's', t: `Synthèse annuelle du signe ${majuscule(syn.signe)}` });
-      const labels: Array<[string, string]> = [
-        ['finances', 'Finances'], ['sante', 'Santé'], ['amour_famille', 'Amour & famille'],
-        ['vie_sociale', 'Vie sociale'], ['travail', 'Travail'],
-      ];
-      for (const [k, l] of labels) {
-        const phrases = syn.domaines[k] ?? [];
-        if (phrases.length) it.push({ k: 'p', t: `${l} : ${joindrePhrases(phrases)}` });
-      }
-    }
-    return it;
+    const faTexte = sp.signe_medji
+      ? `<strong>Fâ — ${esc(sp.signe_medji.nom)} (« ${esc(sp.signe_medji.titre)} ») :</strong> ${esc(scinderTexteLong(sp.signe_medji.prophetie, 240)[0] ?? '')} ${sp.signe_medji.conseil_2027 ? `<em>Cap 2027 :</em> ${esc(scinderTexteLong(sp.signe_medji.conseil_2027, 180)[0] ?? '')}` : ''}`
+      : '';
+    const vigTexte = [
+      sp.vigilances_sante ? `<strong>Santé :</strong> ${esc(sp.vigilances_sante)}` : '',
+      sp.interdictions?.length ? `<strong>Vigilance :</strong> ${esc(sp.interdictions.slice(0, 4).join(', '))}` : '',
+    ].filter(Boolean).join(' · ');
+
+    blocSacre = `
+      <h3>Identité sacrée &amp; Géomancie Fâ</h3>
+      <div class="bloc-repères-sacres">
+        <div>${esc(ligneRepères)}</div>
+        ${faTexte ? `<div style="margin-top:3px;">${faTexte}</div>` : ''}
+        ${vigTexte ? `<div style="margin-top:3px;">${vigTexte}</div>` : ''}
+      </div>`;
+  } else {
+    blocSacre = `
+      <div class="bloc-repères-sacres">
+        <strong>Nombres :</strong> Expression ${p.nombre_expression} · Âme ${p.nombre_ame} · Intime ${p.nombre_intime} · Cycle universel ${esc(libelleDouble(p.annee_universelle.maitre, p.annee_universelle.reduit))}.
+      </div>`;
   }
 
-  it.push({ k: 's', t: 'Empreinte numérologique & Axes 2027' });
-  it.push({
-    k: 'p',
-    t: `Nombre d'expression : ${p.nombre_expression} · Élan de l'âme : ${p.nombre_ame} · Nombre intime : ${p.nombre_intime} · Cycle universel 2027 : ${libelleDouble(p.annee_universelle.maitre, p.annee_universelle.reduit)}.`,
-  });
-  for (const axe of d.commun.grandes.axes) {
-    it.push({ k: 's', t: axe.domaine });
-    if (axe.points.length) it.push({ k: 'p', t: joindrePhrases(axe.points) });
+  let blocDomaines = '';
+  if (syn?.domaines) {
+    const labels: Array<[string, string]> = [
+      ['finances', 'Finances'],
+      ['sante', 'Santé'],
+      ['amour_famille', 'Amour & famille'],
+      ['vie_sociale', 'Vie sociale'],
+      ['travail', 'Travail'],
+    ];
+    const cartes = labels
+      .map(([cle, lib]) => {
+        const resume = scinderTexteLong(joindrePhrases(syn.domaines[cle] ?? []), 190)[0] ?? '';
+        if (!resume) return '';
+        return `<div class="carte-synthese-domaine"><strong>${esc(lib)} :</strong> ${esc(resume)}</div>`;
+      })
+      .filter(Boolean)
+      .join('');
+    if (cartes) {
+      blocDomaines = `
+        <h3>Synthèse annuelle — ${esc(majuscule(syn.signe))}</h3>
+        <div class="grille-synthese-domaines">${cartes}</div>`;
+    }
   }
-  return it;
+
+  return page(`
+    <h2>Révélation, Profil sacré &amp; Synthèse 2027</h2>
+    <h3>Révélation annuelle</h3>
+    ${revBlocs}
+    ${blocSacre}
+    ${blocDomaines}
+    ${pied(n, p.nom)}
+  `, 'page-synthese-unique');
 }
 
+/** Tableau des anges de l'année 2027 sur 1 page (deux blocs côte à côte). */
 function pageAnges(anges: string[], n: number, nomBeneficiaire: string): string {
-  const lignes = anges.map((a) => `<div class="ligne">${esc(a)}</div>`).join('');
-  return page(`<h2>Les anges de l'année 2027</h2>
-    <p>Répartition des périodes angéliques de l’année 2027.</p>
-    <div class="grille-anges">${lignes}</div>${pied(n, nomBeneficiaire)}`);
+  const parserLigne = (ligne: string): [string, string] => {
+    const idx = ligne.indexOf(':');
+    if (idx === -1) return [ligne.trim(), '2027'];
+    return [ligne.slice(0, idx).trim(), ligne.slice(idx + 1).trim()];
+  };
+  const milieu = Math.ceil(anges.length / 2);
+  const gauche = anges.slice(0, milieu);
+  const droite = anges.slice(milieu);
+
+  const rendreColonne = (liste: string[]) => `
+    <table>
+      <thead><tr><th>Ange</th><th>Période 2027</th></tr></thead>
+      <tbody>
+        ${liste.map((item) => {
+          const [ange, periode] = parserLigne(item);
+          return `<tr><td><strong>${esc(ange)}</strong></td><td>${esc(periode)}</td></tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+
+  return page(`
+    <h2>Les anges de l'année 2027</h2>
+    <p>Répartition des périodes angéliques de l’année 2027 présentée sous forme de tableau de repère.</p>
+    <div class="grille-anges-table">
+      ${rendreColonne(gauche)}
+      ${rendreColonne(droite)}
+    </div>
+    ${pied(n, nomBeneficiaire)}
+  `);
 }
 
 function pageMoisUnique(m: MoisDonnees, n: number, nomBeneficiaire: string): string {
@@ -406,9 +444,9 @@ function pageMoisUnique(m: MoisDonnees, n: number, nomBeneficiaire: string): str
     ${pied(n, nomBeneficiaire)}`);
 }
 
-/** Assemble le document (25 pages) :
- *  1 couverture, 2 grandes tendances, 1 repères astro/numérologie, 3 thèmes, 2 cycles personnels,
- *  2 révélation + profil & synthèse fusionnés, 1 anges, 12 mois = 25. */
+/** Assemble le document (24 pages) :
+ *  1 couverture, 3 grandes tendances, 1 repères astro/numérologie, 3 thèmes, 2 cycles personnels,
+ *  1 révélation + profil sacré + synthèse fusionnés, 1 anges en tableau, 12 mois = 24. */
 export function construireHtml(d: DonneesPDF): string {
   const nomBeneficiaire = d.rapport.profil.nom;
   const pages: string[] = [couverture(d)];
@@ -425,13 +463,7 @@ export function construireHtml(d: DonneesPDF): string {
     n,
     nomBeneficiaire
   ));
-  ajouter(sectionEnPages(
-    d.rapport.profil.mode === 'date' ? 'Révélation, Profil sacré & Synthèse 2027' : 'Révélation & Signature vibratoire 2027',
-    itemsRevelationEtProfil(d),
-    2,
-    n,
-    nomBeneficiaire
-  ));
+  ajouter([pageRevelationEtSyntheseUnique(d, n)]);
   ajouter([pageAnges(d.commun.anges, n, nomBeneficiaire)]);
 
   for (const m of d.rapport.mois) {
