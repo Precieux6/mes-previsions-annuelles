@@ -2,13 +2,13 @@
   "approuve": true,
   "approuve_par": "Précieux Trésor Tossou (chef de projet), après inspection des contenus",
   "statut": "approuve",
-  "portee": "Contenus annuels 2027 : 75 phrases thématiques, 10 conseils généraux, blocs de la révélation annuelle.",
+  "portee": "Contenus annuels 2027 : 75 phrases thématiques, 10 conseils généraux, blocs de la révélation annuelle (dont les deux phrases de l'année universelle).",
   "date_preparation": "2026-11-18",
   "nb_textes": 120,
   "repartition": {
     "tendances_thematiques": 75,
     "conseils_generaux": 10,
-    "revelation": 33
+    "revelation": 35
   },
   "note": "Pour valider : passer 'approuve' à true et renseigner 'approuve_par'. Toute modification d'un texte doit être reportée ici.",
   "textes": [
@@ -831,8 +831,7 @@
       "bloc": "cloture",
       "cle": "fixe",
       "texte": "Retenez une intention pour l'année et relisez-la à chaque mois : c'est le fil qui relie cette révélation à vos prévisions."
-    }
-      },
+    },
     {
       "type": "revelation",
       "bloc": "annee_universelle",
@@ -845,6 +844,7 @@
       "cle": "reduit",
       "texte": "Réduite à 2, cette même année invite à l'association, à la patience et à la qualité des relations."
     }
+  ],
   "date_approbation": "2026-11-18",
   "reserve": "Signature de M. Folly Valère Tossou non requise : la base de données produit une analyse personnalisée. La validation des contenus repose sur les champs approuve et approuve_par."
 }
