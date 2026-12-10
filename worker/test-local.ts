@@ -1,6 +1,8 @@
 // Test de génération locale : rapport, PDF et audios, sans base de données ni paiement.
 // Usage : npx tsx worker/test-local.ts "Nom Prénoms" [AAAA-MM-JJ] [signe]
 // Le signe est déduit de la date s'il n'est pas fourni. Sans date, le mode « nom » est utilisé.
+// Le signe accepte les accents, les majuscules, les espaces et le singulier/pluriel
+// (ex. « Bélier », « BELIERS », « poisson », « Gémeau », « Gémeaux »).
 // Sortie : test-output/<nom>/ (document.pdf, rapport.json, audios si Piper est configuré).
 import { spawn } from 'child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
@@ -8,7 +10,7 @@ import { homedir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { getNatalSnapshot, getTropicalSnapshot } from '../packages/engine/tropical.js';
-import { genererPdf, type ContenuCommun, type DonneesPDF, type Rapport } from '../packages/generator/pdf.js';
+import { genererPdf, NB_PAGES, type ContenuCommun, type DonneesPDF, type Rapport } from '../packages/generator/pdf.js';
 import { genererAudios, type Piste } from '../packages/generator/audio.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,6 +23,35 @@ const FIN_SIGNES: Array<[string, number, number]> = [
   ['taureau', 5, 20], ['gemeaux', 6, 20], ['cancer', 7, 22], ['lion', 8, 22],
   ['vierge', 9, 22], ['balance', 10, 22], ['scorpion', 11, 21], ['sagittaire', 12, 21],
 ];
+
+/** Identifiants de signes reconnus par le moteur (sans accent, en minuscules). */
+const SIGNES_VALIDES = FIN_SIGNES.map(([id]) => id);
+
+/** Réduit un mot à sa « racine » : sans accent, minuscules, lettres seules, sans s/x final. */
+function racineSigne(texte: string): string {
+  return texte
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+    .replace(/[sx]$/, '');
+}
+
+/** Racine → identifiant moteur (ex. « poisson » → « poissons », « gemeau » → « gemeaux »). */
+const SIGNE_PAR_RACINE = new Map<string, string>(SIGNES_VALIDES.map((id) => [racineSigne(id), id]));
+
+/**
+ * Normalise un signe saisi à la main : accepte majuscules, accents, espaces, tirets,
+ * singulier et pluriel (« poisson », « Gémeau », « Béliers »…).
+ * Lève une erreur claire si le signe est inconnu.
+ */
+function normaliserSigne(saisie: string): string {
+  const id = SIGNE_PAR_RACINE.get(racineSigne(saisie));
+  if (!id) {
+    throw new Error(`Signe inconnu : « ${saisie} ». Valeurs acceptées : ${SIGNES_VALIDES.join(', ')}.`);
+  }
+  return id;
+}
 
 /** Résout un chemin pouvant commencer par $HOME ou ~. Si HOME est vide, on prend le home réel du système. */
 function resoudreChemin(chemin: string): string {
@@ -162,7 +193,8 @@ async function main() {
   const avecAudio = preparerPiper();
 
   const date = dateArg ?? null;
-  const signe = date ? (signeArg ?? signeDepuisDate(date)) : null;
+  // Signe saisi : normalisé (accents, majuscules, singulier/pluriel). Sinon déduit de la date.
+  const signe = date ? (signeArg ? normaliserSigne(signeArg) : signeDepuisDate(date)) : null;
   const dossier = join(ROOT, 'test-output', nom.replace(/\W+/g, '_'));
   mkdirSync(dossier, { recursive: true });
 
@@ -184,7 +216,7 @@ async function main() {
 
   const pdf = await genererPdf({ rapport, dateNaissance: date, commun, transits, transitsNatals } as DonneesPDF);
   writeFileSync(join(dossier, 'document.pdf'), pdf);
-  console.log(`PDF : ${pdf.length} octets, 40 pages (contrôle interne passé)`);
+  console.log(`PDF : ${pdf.length} octets, ${NB_PAGES} pages (contrôle interne passé)`);
 
   if (avecAudio) {
     const audios = await genererAudios(construirePistesLocales(rapport, commun));
