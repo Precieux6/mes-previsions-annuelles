@@ -6,7 +6,7 @@ import { PDFDocument } from 'pdf-lib';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 
-export const NB_PAGES = 24;
+export const NB_PAGES = 25;
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
   'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -415,7 +415,7 @@ export function construireHtml(d: DonneesPDF): string {
   let n = 2;
   const ajouter = (lot: string[]) => { pages.push(...lot); n += lot.length; };
 
-  ajouter(sectionEnPages('Grandes tendances 2027', itemsGrandes(d.commun.grandes), 2, n, nomBeneficiaire));
+  ajouter(sectionEnPages('Grandes tendances 2027', itemsGrandes(d.commun.grandes), 3, n, nomBeneficiaire));
   ajouter([pageCentrale(d, n)]);
   ajouter(sectionEnPages("Tendances de l'année par thème", itemsThematiques(d.commun.thematiques), 3, n, nomBeneficiaire));
   ajouter(sectionEnPages(
