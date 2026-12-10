@@ -4,11 +4,21 @@
 Entrée : nombres issus du nom (expression, âme), année personnelle (ou universelle réduite),
 élément solaire si date fournie, et année universelle en double lecture {maitre, reduit}.
 Sortie : liste de phrases, 8 au maximum, dans l'ordre du plan.
+
+Les nombres maîtres (11, 22, 33) n'ont de phrase que pour leur réduction à un chiffre :
+_cle() fait cette réduction avant la recherche, pour éviter les KeyError.
 """
 import json, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAN = json.load(open(os.path.join(HERE, "..", "contenu", "2027", "revelation.json"), encoding="utf-8"))
+
+
+def _cle(n: int) -> str:
+    """Ramène un nombre (y compris maître 11, 22, 33) à un chiffre de 1 à 9, clé des phrases du plan."""
+    while n > 9:
+        n = sum(int(c) for c in str(n))
+    return str(n)
 
 
 def revelation(annee_cycle: int, expression: int, ame: int, element_solaire: str | None,
@@ -19,11 +29,11 @@ def revelation(annee_cycle: int, expression: int, ame: int, element_solaire: str
         if b == "intro":
             sortie.append(bloc["phrases"][0])
         elif b == "cycle":
-            sortie.append(bloc["phrases"][str(annee_cycle)])
+            sortie.append(bloc["phrases"][_cle(annee_cycle)])
         elif b == "expression":
-            sortie.append(bloc["phrases"][str(expression)])
+            sortie.append(bloc["phrases"][_cle(expression)])
         elif b == "ame":
-            sortie.append(bloc["phrases"][str(ame)])
+            sortie.append(bloc["phrases"][_cle(ame)])
         elif b == "element_solaire":
             if element_solaire:
                 sortie.append(bloc["phrases"][element_solaire.lower()])
@@ -38,4 +48,4 @@ def revelation(annee_cycle: int, expression: int, ame: int, element_solaire: str
 
 
 if __name__ == "__main__":
-    print(json.dumps(revelation(2, 9, 4, "terre", {"maitre": 11, "reduit": 2}), ensure_ascii=False, indent=2))
+    print(json.dumps(revelation(2, 11, 11, "terre", {"maitre": 11, "reduit": 2}), ensure_ascii=False, indent=2))
