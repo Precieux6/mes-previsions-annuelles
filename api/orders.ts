@@ -5,6 +5,17 @@ import { validateOrderInput } from './_lib/validation.js';
 import { generateAccessToken } from './_lib/tokens.js';
 import { creerTransaction } from './_lib/providers/fedapay.js';
 import { PAYMENT_CONFIG, publicBaseUrl } from './_lib/config/payments.js';
+import { requeteAutorisee } from './_lib/rateLimit.js';
+
+// 5 commandes maximum par adresse IP et par heure.
+const MAX_COMMANDES = 5;
+const FENETRE_SECONDES = 3600;
+
+function adresseClient(req: VercelRequest): string {
+  const entete = req.headers['x-forwarded-for'];
+  const brute = Array.isArray(entete) ? entete[0] : entete;
+  return (brute ?? req.socket.remoteAddress ?? 'inconnue').split(',')[0].trim();
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Content-Type', 'application/json');
@@ -14,7 +25,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Méthode non autorisée. Utilisez POST.' });
   }
 
+  const pool = getPool();
+
   try {
+    // L'IP est stockée sous forme d'empreinte, jamais en clair.
+    const empreinte = crypto.createHash('sha256').update(adresseClient(req)).digest('hex');
+    const autorisee = await requeteAutorisee(pool, `commande:${empreinte}`, MAX_COMMANDES, FENETRE_SECONDES);
+    if (!autorisee) {
+      return res.status(429).json({ error: 'Trop de demandes. Veuillez réessayer dans une heure.' });
+    }
+
     const v = validateOrderInput(req.body);
     if (!v.valid) {
       return res.status(400).json({ error: v.error });
@@ -23,7 +43,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const reference = `AST2027-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const { rawToken, tokenHash } = generateAccessToken();
-    const pool = getPool();
 
     let orderId: number;
     try {
@@ -35,9 +54,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       orderId = o.rows[0].id;
     } catch (err: unknown) {
       console.error('Création de commande impossible :', err);
-      return res.status(500).json({
-        error: 'Impossible d’enregistrer la commande pour le moment. Veuillez réessayer dans un instant.',
-      });
+      return res.status(500).json({ error: 'Le service est momentanément indisponible. Veuillez réessayer.' });
     }
 
     let paiement;
@@ -47,44 +64,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         `${publicBaseUrl()}/api/return?ref=${reference}`
       );
     } catch (err: unknown) {
-      // Le détail du prestataire reste dans les journaux, jamais dans la réponse publique.
       console.error('Passerelle FedaPay indisponible :', err);
-      await pool
-        .query(`UPDATE orders SET status = 'failed' WHERE id = $1`, [orderId])
-        .catch((e) => console.error('Passage de la commande en échec impossible :', e));
+      await pool.query(`UPDATE orders SET status = 'failed' WHERE id = $1`, [orderId]).catch(() => {});
       return res.status(502).json({
-        error:
-          'Le service de paiement est temporairement indisponible. Veuillez réessayer dans un instant.',
+        error: 'La passerelle de paiement est temporairement indisponible. Veuillez réessayer dans un instant.',
       });
     }
 
-    try {
-      await pool.query(
-        `INSERT INTO payments (order_id, provider, transaction_id, amount, currency, status)
-         VALUES ($1, 'fedapay', $2, $3, $4, 'pending')`,
-        [orderId, paiement.transactionId, PAYMENT_CONFIG.prix, PAYMENT_CONFIG.devise]
-      );
-    } catch (err: unknown) {
-      // La transaction existe chez FedaPay mais n'est pas tracée : la commande est marquée en échec
-      // pour éviter une facturation sans suivi. À rapprocher manuellement si un paiement arrive.
-      console.error('Enregistrement du paiement impossible, transaction', paiement.transactionId, err);
-      await pool
-        .query(`UPDATE orders SET status = 'failed' WHERE id = $1`, [orderId])
-        .catch((e) => console.error('Passage de la commande en échec impossible :', e));
-      return res.status(500).json({
-        error: 'Impossible de finaliser la commande pour le moment. Veuillez réessayer dans un instant.',
-      });
-    }
+    await pool.query(
+      `INSERT INTO payments (order_id, provider, transaction_id, amount, currency, status)
+       VALUES ($1, 'fedapay', $2, $3, $4, 'pending')`,
+      [orderId, paiement.transactionId, PAYMENT_CONFIG.prix, PAYMENT_CONFIG.devise]
+    );
 
     return res.status(200).json({
       reference,
       accessToken: rawToken,
       paymentUrl: paiement.paymentUrl,
     });
-  } catch (globalErr: unknown) {
-    console.error('Erreur globale orders handler :', globalErr);
-    return res.status(500).json({
-      error: 'Une erreur inattendue est survenue lors de la création de la commande.',
-    });
+  } catch (err: unknown) {
+    console.error('Erreur globale orders :', err);
+    return res.status(500).json({ error: 'Une erreur inattendue est survenue. Veuillez réessayer.' });
   }
 }
