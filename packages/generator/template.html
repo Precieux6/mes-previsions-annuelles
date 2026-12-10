@@ -6,25 +6,233 @@
 <style>
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 8.6pt; line-height: 1.15; color: #1a1a1a; background: #fdfbf7; }
-  .page { width: 210mm; height: 297mm; padding: 12mm 14mm 15mm; position: relative; overflow: hidden; page-break-after: always; }
+
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: "Georgia", "Times New Roman", serif;
+    font-size: 10.5pt;
+    line-height: 1.52;
+    color: #1e242b;
+    background: #ffffff;
+  }
+
+  .page {
+    position: relative;
+    width: 210mm;
+    height: 297mm;
+    padding: 17mm 18mm 19mm 18mm;
+    overflow: hidden;
+    page-break-after: always;
+    background: #ffffff;
+  }
   .page:last-child { page-break-after: auto; }
-  h1 { font-size: 24pt; color: #312e81; margin: 0 0 4mm; }
-  h2 { font-size: 12pt; color: #312e81; border-bottom: 1.5px solid #312e81; padding-bottom: 1.2mm; margin: 0 0 2.2mm; }
-  h3 { font-size: 9.6pt; color: #3730a3; margin: 2mm 0 0.8mm; }
-  p { margin: 0 0 1mm; text-align: justify; }
-  .ligne { margin: 0 0 0.5mm; }
-  .cover { background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%); color: #fff; text-align: center; }
-  .cover h1 { color: #fff; font-size: 30pt; letter-spacing: 2px; margin-top: 55mm; }
-  .cover h2 { color: #cbd5e1; border: none; font-weight: 300; font-size: 15pt; }
-  .cover .meta { margin-top: 30mm; font-size: 11pt; border-top: 1px solid rgba(255,255,255,.25); padding-top: 6mm; }
-  .domaine { margin-bottom: 1.5mm; }
-  .ciel { font-style: italic; color: #374151; }
-  .conseil { background: #fffbeb; border-left: 3px solid #d97706; padding: 1.2mm 2.5mm; margin-bottom: 1.1mm; font-size: 8.3pt; }
-  .conseil small { display: block; font-weight: bold; color: #92400e; text-transform: uppercase; font-size: 7.5pt; }
-  .pied { position: absolute; left: 14mm; right: 14mm; bottom: 6mm; font-size: 7.8pt; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 1.2mm; }
-  table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
-  td, th { padding: 1mm 1.8mm; border-bottom: 1px solid #e2e8f0; text-align: left; }
+
+  /* --- Couverture --- */
+  .cover {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    padding: 20mm 16mm;
+    border: 1.5px solid #c59b27;
+    background: linear-gradient(145deg, #16143a 0%, #272363 100%);
+    color: #ffffff;
+    text-align: center;
+  }
+  .cover h2 {
+    margin: 0 0 12px 0;
+    padding: 0;
+    border: none;
+    font-size: 13pt;
+    font-weight: 400;
+    color: #e6c365;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    text-align: center;
+  }
+  .cover h1 {
+    margin: 0 0 14px 0;
+    font-size: 28pt;
+    line-height: 1.2;
+    color: #ffffff;
+    letter-spacing: 0.6px;
+  }
+  .cover .sous-titre {
+    font-size: 11pt;
+    line-height: 1.5;
+    color: #dbe3f0;
+    margin: 0 auto;
+    max-width: 135mm;
+    text-align: center;
+  }
+  .cover .meta {
+    text-align: left;
+    margin: 0 auto;
+    width: 100%;
+    max-width: 138mm;
+    padding: 16px 20px;
+    border-left: 3px solid #e6c365;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 3px;
+  }
+  .cover .meta p {
+    margin: 7px 0;
+    font-size: 10.8pt;
+    color: #f8fafc;
+    text-align: left;
+  }
+  .cover .meta strong {
+    color: #e6c365;
+  }
+  .cover .pied-couverture {
+    font-size: 9pt;
+    color: #cbd5e1;
+    letter-spacing: 0.5px;
+    text-align: center;
+  }
+
+  /* --- Titres & Corps --- */
+  h2 {
+    margin: 0 0 10px 0;
+    padding-bottom: 5px;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-size: 14pt;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #1e1b4b;
+    border-bottom: 1.5px solid #c59b27;
+    text-align: left;
+  }
+  h3 {
+    margin: 10px 0 4px 0;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-size: 10.8pt;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #312e81;
+    text-align: left;
+  }
+  p {
+    margin: 0 0 8px 0;
+    text-align: justify;
+    hyphens: auto;
+  }
+
+  /* --- Encadrés & Listes --- */
+  .encadre {
+    margin: 8px 0 10px 0;
+    padding: 8px 12px;
+    background: #fcfaf4;
+    border-left: 3.5px solid #c59b27;
+    font-size: 9.8pt;
+    line-height: 1.45;
+    text-align: justify;
+  }
+  .ligne {
+    margin: 0 0 4px 0;
+    font-size: 9.8pt;
+    line-height: 1.42;
+    text-align: left;
+  }
+
+  /* --- Grille des 72 anges (1 page, 3 colonnes) --- */
+  .grille-anges {
+    column-count: 3;
+    column-gap: 14px;
+    margin-top: 6px;
+  }
+  .grille-anges .ligne {
+    font-size: 8.3pt;
+    line-height: 1.32;
+    margin-bottom: 3px;
+    break-inside: avoid;
+  }
+
+  /* --- Pages mensuelles --- */
+  .grille-mois {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    margin-top: 6px;
+  }
+  .bloc-domaine {
+    padding: 7px 9px;
+    border: 1px solid #e5dec9;
+    border-radius: 4px;
+    background: #fdfcf9;
+  }
+  .bloc-domaine h3 {
+    margin: 0 0 3px 0;
+    font-size: 9.8pt;
+    color: #1e1b4b;
+  }
+  .bloc-domaine p {
+    margin: 0;
+    font-size: 9pt;
+    line-height: 1.4;
+    text-align: justify;
+  }
+  .conseils-mois {
+    margin-top: 8px;
+    padding: 7px 11px;
+    background: #f4f5fb;
+    border-left: 3.5px solid #312e81;
+    border-radius: 2px;
+  }
+  .conseils-mois h3 {
+    margin: 0 0 4px 0;
+    font-size: 9.8pt;
+    color: #1e1b4b;
+  }
+  .conseil-item {
+    font-size: 8.9pt;
+    line-height: 1.38;
+    margin: 0 0 3px 0;
+    text-align: left;
+  }
+
+  /* --- Tableaux astronomiques & numérologiques --- */
+  .grille-tables {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.9pt;
+    margin-top: 4px;
+  }
+  th, td {
+    padding: 4.5px 6px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+  }
+  th {
+    background: #1e1b4b;
+    color: #ffffff;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-weight: 600;
+  }
+  tr:nth-child(even) td {
+    background: #f8fafc;
+  }
+
+  /* --- Pied de page --- */
+  .pied {
+    position: absolute;
+    left: 18mm;
+    right: 18mm;
+    bottom: 9mm;
+    padding-top: 5px;
+    border-top: 1px solid #cbd5e1;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-size: 8.2pt;
+    color: #64748b;
+    text-align: center;
+  }
 </style>
 </head>
 <body>
