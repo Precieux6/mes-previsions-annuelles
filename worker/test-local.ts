@@ -3,7 +3,8 @@
 // Le signe est déduit de la date s'il n'est pas fourni. Sans date, le mode « nom » est utilisé.
 // Sortie : test-output/<nom>/ (document.pdf, rapport.json, audios si Piper est configuré).
 import { spawn } from 'child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { homedir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { getNatalSnapshot, getTropicalSnapshot } from '../packages/engine/tropical.js';
@@ -20,6 +21,32 @@ const FIN_SIGNES: Array<[string, number, number]> = [
   ['taureau', 5, 20], ['gemeaux', 6, 20], ['cancer', 7, 22], ['lion', 8, 22],
   ['vierge', 9, 22], ['balance', 10, 22], ['scorpion', 11, 21], ['sagittaire', 12, 21],
 ];
+
+/** Résout un chemin pouvant commencer par $HOME ou ~. Si HOME est vide, on prend le home réel du système. */
+function resoudreChemin(chemin: string): string {
+  const home = process.env.HOME || homedir();
+  return chemin.replace(/^\$HOME(?=\/|$)|^~(?=\/|$)/, home);
+}
+
+/** Vérifie Piper au début, pour échouer avant la génération du PDF. Renvoie false si l'audio est désactivé. */
+function preparerPiper(): boolean {
+  if (process.env.SANS_AUDIO === '1') {
+    console.log('Audios désactivés (SANS_AUDIO=1).');
+    return false;
+  }
+  const home = process.env.HOME || homedir();
+  const bin = resoudreChemin(process.env.PIPER_BIN ?? `${home}/.cache/mpa-piper/bin/piper`);
+  const modele = resoudreChemin(process.env.PIPER_MODEL_PATH ?? `${home}/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx`);
+  if (!existsSync(bin)) {
+    throw new Error(`Piper introuvable : ${bin}. Vérifiez l'étape d'installation du workflow, ou définissez SANS_AUDIO=1.`);
+  }
+  if (!existsSync(modele)) {
+    throw new Error(`Modèle de voix introuvable : ${modele}.`);
+  }
+  process.env.PIPER_BIN = bin;
+  process.env.PIPER_MODEL_PATH = modele;
+  return true;
+}
 
 function signeDepuisDate(iso: string): string {
   const mois = Number(iso.slice(5, 7));
@@ -131,6 +158,7 @@ async function main() {
     process.exit(1);
   }
 
+  const activerAudio = preparerPiper();
   verifierValidations();
 
   const date = dateArg ?? null;
@@ -158,12 +186,12 @@ async function main() {
   writeFileSync(join(dossier, 'document.pdf'), pdf);
   console.log(`PDF : ${pdf.length} octets, 40 pages (contrôle interne passé)`);
 
-  if (process.env.PIPER_BIN && process.env.PIPER_MODEL_PATH) {
+  if (activerAudio) {
     const audios = await genererAudios(construirePistesLocales(rapport, commun));
     for (const a of audios) writeFileSync(join(dossier, `${a.id}.wav`), a.wav);
     console.log(`Audios : ${audios.length} fichiers`);
   } else {
-    console.log('Audios ignorés (PIPER_BIN et PIPER_MODEL_PATH non définis).');
+    console.log('Audios ignorés.');
   }
   console.log(`Sortie : ${dossier}`);
 }
