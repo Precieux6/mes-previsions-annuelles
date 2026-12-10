@@ -569,8 +569,7 @@ export function construireHtml(d: DonneesPDF): string {
   }
 
   if (pages.length !== NB_PAGES) throw new Error(`Génération : ${pages.length} pages au lieu de ${NB_PAGES}.`);
-  const htmlAvecStyle = STYLE_EDITORIAL + '\n' + SHELL.replace('{{CORPS}}', () => pages.join('\n'));
-  return htmlAvecStyle;
+  return SHELL.replace('{{CORPS}}', () => pages.join('\n'));
 }
 
 export async function genererPdf(d: DonneesPDF): Promise<Buffer> {
