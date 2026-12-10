@@ -18,6 +18,7 @@ from profil_spirituel import analyser_profil_spirituel
 BANQUES = os.path.join(HERE, "..", "banks", "2027", "mensuel")
 SIGNES_DIR = os.path.join(HERE, "..", "banks", "2027", "signes")
 ANNEE = 2027
+NB_PHRASES_PAR_DOMAINE = 4
 SIGNES = {"belier", "taureau", "gemeaux", "cancer", "lion", "vierge",
           "balance", "scorpion", "sagittaire", "capricorne", "verseau", "poissons"}
 ELEMENT = {"belier": "feu", "lion": "feu", "sagittaire": "feu", "taureau": "terre", "vierge": "terre",
@@ -34,6 +35,19 @@ LARGE = re.compile(r"\b(peut|peuvent|invite|invitent|encourage|favorise|demande|
                    r"merite|meritent|vaut|prenez|faites|choisissez|evitez|gardez|prevoyez|notez|comparez|relisez|"
                    r"verifiez|ecrivez|dites|reservez|installez|pensez|soignez|renforcez|limitez|planifiez|demandez|"
                    r"osez|prudence|mieux)\b", re.I)
+
+
+def nettoyer_texte(texte: str) -> str:
+    """Harmonise la ponctuation et supprime les doubles espaces ou chevrons bruts."""
+    t = (texte or "").strip()
+    t = re.sub(r"<{2,}\s*", "« ", t)
+    t = re.sub(r"\s*>{2,}", " »", t)
+    t = re.sub(r"\s+([,;!?])", r"\1", t)
+    t = re.sub(r"(?<!\s)\s*:\s*", " : ", t)
+    t = re.sub(r"\s{2,}", " ", t)
+    t = re.sub(r"«\s+", "«\u00a0", t)
+    t = re.sub(r"\s+»", "\u00a0»", t)
+    return t.strip()
 
 
 def reduire(n: int, garder_maitres: bool = False) -> int:
@@ -87,12 +101,36 @@ def tendances_nom(doc: dict, regs: list, graine: str) -> dict:
     out = {}
     for dom in DOMS:
         pool = [f for f in doc["domaines"][dom] if not f["planetes"]]
-        if len(pool) < 10:
-            raise RuntimeError(f"{doc['mois']} {dom} : {len(pool)} fragments génériques (10 requis).")
+        if len(pool) < NB_PHRASES_PAR_DOMAINE:
+            raise RuntimeError(
+                f"{doc['mois']} {dom} : {len(pool)} fragments génériques ({NB_PHRASES_PAR_DOMAINE} requis)."
+            )
         rnd.shuffle(pool)
         pool.sort(key=lambda f: -score(f, regs))
-        out[dom] = [f["texte"] for f in pool[:10]]
+        out[dom] = [nettoyer_texte(f["texte"]) for f in pool[:NB_PHRASES_PAR_DOMAINE]]
     return out
+
+
+def deduplicater_conseils(conseils: list, tendances: dict) -> list:
+    """Évite les doublons exacts ou quasi identiques aux phrases déjà affichées dans les tendances."""
+    deja_vus = {
+        norm(phrase)
+        for phrases in tendances.values()
+        for phrase in phrases
+    }
+    resultat = []
+    for c in conseils:
+        texte_propre = nettoyer_texte(c.get("texte", ""))
+        cle = norm(texte_propre)
+        if not texte_propre or cle in deja_vus:
+            continue
+        deja_vus.add(cle)
+        resultat.append({
+            "domaine": c.get("domaine", ""),
+            "texte": texte_propre,
+            "valide": bool(c.get("valide", False)),
+        })
+    return resultat
 
 
 def conseils_nom(doc: dict, regs: list, graine: str) -> list:
@@ -103,7 +141,7 @@ def conseils_nom(doc: dict, regs: list, graine: str) -> list:
                 and (est_conseil(f["texte"]) or LARGE.search(norm(f["texte"])))]
         rnd.shuffle(pool)
         pool.sort(key=lambda f: -score(f, regs))
-        for f in pool[:2]:
+        for f in pool[:1]:
             out.append({"domaine": LIBELLES[dom], "texte": f["texte"], "valide": f["texte"] in VALIDES})
     return publiable(out)
 
@@ -140,15 +178,22 @@ def rapport(entree: dict) -> dict:
         if mode == "date":
             profil = {"annee_personnelle": ap, "mois_personnel": mp, "date_naissance": date,
                       "nombre_nom": nb["expression"]}
-            tendances = assembler(doc, signe, 10, m, profil)
-            conseils = publiable(conseils_mensuels(doc, signe, profil))
+            tendances_brutes = assembler(doc, signe, NB_PHRASES_PAR_DOMAINE, m, profil)
+            tendances = {
+                dom: [nettoyer_texte(t) for t in phrases[:NB_PHRASES_PAR_DOMAINE]]
+                for dom, phrases in tendances_brutes.items()
+            }
+            conseils_bruts = publiable(conseils_mensuels(doc, signe, profil))
         else:
             regs = [registre_du_nombre(mp), registre_du_nombre(reduire(nb["expression"]))]
             tendances = tendances_nom(doc, regs, f"nom|{graine}|{m}")
-            conseils = conseils_nom(doc, regs, f"conseil|{graine}|{m}")
+            conseils_bruts = conseils_nom(doc, regs, f"conseil|{graine}|{m}")
+
+        conseils = deduplicater_conseils(conseils_bruts, tendances)
         mois_sortie.append({
             "mois": id_mois, "libelle_cycle": cycle, "annee_personnelle": ap, "mois_personnel": mp,
-            "ciel": doc.get("ciel", ""), "tonalite": doc.get("tonalite", ""),
+            "ciel": nettoyer_texte(doc.get("ciel", "")),
+            "tonalite": nettoyer_texte(doc.get("tonalite", "")),
             "tendances": tendances, "conseils": conseils,
         })
 
@@ -171,9 +216,11 @@ def rapport(entree: dict) -> dict:
         except Exception as e:
             print(f"rapport_2027 : synthèse signe ignorée ({e})", file=sys.stderr)
 
+    revelation_texte = [nettoyer_texte(p) for p in revelation(ap, nb["expression"], nb["ame"], element, UNIVERSELLE)]
+
     return {
         "profil": profil_dict,
-        "revelation": revelation(ap, nb["expression"], nb["ame"], element, UNIVERSELLE),
+        "revelation": revelation_texte,
         "synthese_signe": synthese_signe,
         "mois": mois_sortie,
     }
