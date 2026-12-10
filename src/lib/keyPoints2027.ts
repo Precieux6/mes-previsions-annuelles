@@ -64,6 +64,15 @@ const MOTS_PAR_CYCLE: Record<number, string> = {
   9: '« Clore avec gratitude ce qui a accompli son temps prépare l’espace sacré des renaissances à venir. »',
 };
 
+/** Ramène un nombre maître (11, 22, 33) à un chiffre de 1 à 9 : clé des phrases de la révélation. */
+function cleRevelation(n: number): string {
+  let x = n;
+  while (x > 9) {
+    x = String(x).split('').reduce((acc, c) => acc + Number(c), 0);
+  }
+  return String(x);
+}
+
 export function construirePointsCles2027(params: {
   fullName: string;
   signId?: string | null;
@@ -124,8 +133,8 @@ export function construirePointsCles2027(params: {
   // Mode nom seul : aperçu global de ce qui attend l'individu en 2027
   const axes: Array<{ domaine: string; points: string[] }> = grandes?.axes ?? [];
   const planRev = (revelationJson as any).plan ?? [];
-  const blocExp = planRev.find((b: any) => b.bloc === 'expression')?.phrases?.[String(numerologie.expression ?? 1)];
-  const blocAme = planRev.find((b: any) => b.bloc === 'ame')?.phrases?.[String(numerologie.ame ?? 1)];
+  const blocExp = planRev.find((b: any) => b.bloc === 'expression')?.phrases?.[cleRevelation(numerologie.expression ?? 1)];
+  const blocAme = planRev.find((b: any) => b.bloc === 'ame')?.phrases?.[cleRevelation(numerologie.ame ?? 1)];
 
   const cartes: CartePointCle[] = [
     {
