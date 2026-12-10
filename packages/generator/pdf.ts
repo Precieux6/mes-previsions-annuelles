@@ -1,4 +1,4 @@
-// Document éditorial de 28 pages : couverture, grandes tendances, page centrale (thème natal + transits),
+// Document éditorial de 26 pages : couverture, grandes tendances, page centrale (thème natal + transits),
 // thèmes, cycles personnels, révélation, profil sacré & synthèse du signe, anges, conseils & synthèse, 12 mois.
 // Chaque page a une hauteur fixe : un débordement fait échouer la génération.
 import puppeteer from 'puppeteer-core';
@@ -6,7 +6,7 @@ import { PDFDocument } from 'pdf-lib';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 
-export const NB_PAGES = 28;
+export const NB_PAGES = 26;
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
   'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -85,10 +85,10 @@ type Item = { k: 's' | 'p' | 'c'; t: string };
 const SHELL = readFileSync(fileURLToPath(new URL('./template.html', import.meta.url)), 'utf8');
 
 const esc = (s: string) => s
-  .replace(/&/g, '&')
-  .replace(/</g, '<')
-  .replace(/>/g, '>')
-  .replace(/"/g, '"');
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
 
 const pied = (n: number) =>
   `<div class="pied">Mes prévisions annuelles 2027 — Document confidentiel — Page ${n} / ${NB_PAGES}</div>`;
@@ -228,7 +228,7 @@ function pageCentrale(d: DonneesPDF, n: number): string {
       : '';
     const blocTransits = `<div><h3>Transits au 1er janvier 2027</h3>
       <table><thead><tr><th>Planète</th><th>Signe</th><th>Degré</th><th>Mouvement</th></tr></thead><tbody>${tableau(d.transits)}</tbody></table></div>`;
-    return page(`<h2>Repères astronomiques personnels & 2027</h2>
+    return page(`<h2>Repères astronomiques personnels &amp; 2027</h2>
       <p>Comparaison entre vos positions planétaires de naissance et les configurations majeures de référence au début de l’année 2027.</p>
       <div class="grille-tables">${blocNatal}${blocTransits}</div>${pied(n)}`);
   }
@@ -340,9 +340,9 @@ function pageMoisUnique(m: MoisDonnees, n: number): string {
     ${pied(n)}`);
 }
 
-/** Assemble le document (28 pages) :
+/** Assemble le document (26 pages) :
  *  1 couverture, 2 grandes tendances, 1 page centrale, 2 thèmes, 2 cycles personnels,
- *  1 révélation, 2 profil sacré & synthèse signe, 1 anges, 2 conseils & synthèse, 12 mois = 28. */
+ *  1 révélation, 2 profil sacré & synthèse signe, 1 anges, 2 conseils & synthèse, 12 mois = 26. */
 export function construireHtml(d: DonneesPDF): string {
   const pages: string[] = [couverture(d)];
   let n = 2;
