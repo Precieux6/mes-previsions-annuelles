@@ -270,4 +270,6 @@ const serveur = http.createServer((req, res) => {
   res.end();
 });
 
-serveur.listen(PORT, () => console.log(`Worker « Mes prévisions annuelles » à l'écoute sur le port ${PORT}.`));
+if (process.env.WORKER_MODE !== 'once') {
+  serveur.listen(PORT, () => console.log(`Worker « Mes prévisions annuelles » à l'écoute sur le port ${PORT}.`));
+}
