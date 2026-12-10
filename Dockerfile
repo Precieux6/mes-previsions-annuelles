@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Piper TTS (même version que le workflow GitHub Actions)
-ARG PIPER_VERSION=v1.2.0
+ARG PIPER_VERSION=2023.11.14-2
 RUN curl -fsSL -o /tmp/piper.tar.gz \
       https://github.com/rhasspy/piper/releases/download/${PIPER_VERSION}/piper_linux_x86_64.tar.gz \
     && mkdir -p /opt/piper \
