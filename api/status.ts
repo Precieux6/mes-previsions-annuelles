@@ -44,9 +44,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const payment = p.rows[0] || null;
 
     let documents: Array<{ doc_type: string }> = [];
+    let verifyCode: string | null = null;
     if (['paid', 'completed'].includes(order.status)) {
       const d = await pool.query(`SELECT doc_type FROM documents WHERE order_id = $1`, [order.id]);
       documents = d.rows;
+
+      // Code de vérification du reçu (généré par le worker) : sert au QR code qui pointe vers /verifier.
+      const r = await pool.query(
+        `SELECT verify_code FROM receipts WHERE order_id = $1 ORDER BY id DESC LIMIT 1`,
+        [order.id]
+      );
+      verifyCode = r.rows[0]?.verify_code ?? null;
     }
 
     return res.status(200).json({
@@ -62,11 +70,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         currency: payment ? payment.currency : 'XOF',
         transaction_id: payment ? payment.transaction_id : null,
         paid_at: payment ? payment.paid_at : order.created_at,
+        verify_code: verifyCode,
       },
       documents,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    // Le détail reste dans les journaux serveur, jamais dans la réponse publique.
     console.error('Erreur API status :', err);
-    return res.status(500).json({ error: err?.message || 'Erreur interne lors de la consultation du statut.' });
+    return res.status(500).json({ error: 'Erreur interne lors de la consultation du statut.' });
   }
 }
