@@ -158,8 +158,8 @@ async function main() {
     process.exit(1);
   }
 
-  const activerAudio = preparerPiper();
   verifierValidations();
+  const avecAudio = preparerPiper();
 
   const date = dateArg ?? null;
   const signe = date ? (signeArg ?? signeDepuisDate(date)) : null;
@@ -186,12 +186,10 @@ async function main() {
   writeFileSync(join(dossier, 'document.pdf'), pdf);
   console.log(`PDF : ${pdf.length} octets, 40 pages (contrôle interne passé)`);
 
-  if (activerAudio) {
+  if (avecAudio) {
     const audios = await genererAudios(construirePistesLocales(rapport, commun));
     for (const a of audios) writeFileSync(join(dossier, `${a.id}.wav`), a.wav);
     console.log(`Audios : ${audios.length} fichiers`);
-  } else {
-    console.log('Audios ignorés.');
   }
   console.log(`Sortie : ${dossier}`);
 }
