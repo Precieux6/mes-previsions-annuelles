@@ -2,13 +2,16 @@
 """Rapport personnalisé 2027 — mode « date » (astrologie tropicale + numérologie) ou « nom » (numérologie seule).
 Entrée (stdin, JSON) : {"nom": str, "date_naissance": "AAAA-MM-JJ" | null, "signe": str | null}
 Sortie (stdout, JSON) : profil, révélation annuelle (8 phrases max), douze mois (tendances, conseils, ciel).
+
+Les nombres maîtres sont conservés dans le profil (affichage), mais réduits à un chiffre
+pour toute recherche de registre ou de phrase.
 """
 import json, os, random, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from assemble_2027 import assembler, DOMS
 from conseils_2027 import conseils_mensuels, publiable, est_conseil, VALIDES
-from tonalites_2027 import registre_du_nombre, norm, reduire_nombre
+from tonalites_2027 import registre_du_nombre, norm
 from revelation_2027 import revelation
 from profil_spirituel import analyser_profil_spirituel
 
@@ -34,6 +37,7 @@ LARGE = re.compile(r"\b(peut|peuvent|invite|invitent|encourage|favorise|demande|
 
 
 def reduire(n: int, garder_maitres: bool = False) -> int:
+    """Somme des chiffres jusqu'à un chiffre. Avec garder_maitres, 11, 22 et 33 sont conservés."""
     while n > 9 and not (garder_maitres and n in MAITRES):
         n = sum(int(c) for c in str(n))
     return n
@@ -118,13 +122,13 @@ def rapport(entree: dict) -> dict:
             raise ValueError(f"Signe inconnu : {signe}")
         apd = annee_personnelle(date)
         mode, cycle = "date", "personnel"
-        ap = reduire_nombre(apd["reduit"])
+        ap = apd["reduit"]                      # déjà à un chiffre
         element = ELEMENT[signe]
     else:
         # Sans date : cycle universel, lu en double (11 maître, réduit à 2).
         apd = dict(UNIVERSELLE)
         mode, cycle = "nom", "universel"
-        ap = reduire_nombre(UNIVERSELLE["reduit"])
+        ap = UNIVERSELLE["reduit"]
         signe, element = None, None
 
     mois_sortie = []
@@ -132,14 +136,14 @@ def rapport(entree: dict) -> dict:
         id_mois = f"2027-{m:02d}"
         with open(os.path.join(BANQUES, f"{id_mois}.json"), encoding="utf-8") as f:
             doc = json.load(f)
-        mp = reduire_nombre(ap + m)
+        mp = reduire(ap + m)                    # mois personnel à un chiffre
         if mode == "date":
             profil = {"annee_personnelle": ap, "mois_personnel": mp, "date_naissance": date,
                       "nombre_nom": nb["expression"]}
             tendances = assembler(doc, signe, 10, m, profil)
             conseils = publiable(conseils_mensuels(doc, signe, profil))
         else:
-            regs = [registre_du_nombre(mp), registre_du_nombre(nb["expression"])]
+            regs = [registre_du_nombre(mp), registre_du_nombre(reduire(nb["expression"]))]
             tendances = tendances_nom(doc, regs, f"nom|{graine}|{m}")
             conseils = conseils_nom(doc, regs, f"conseil|{graine}|{m}")
         mois_sortie.append({
