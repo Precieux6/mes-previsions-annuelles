@@ -1,12 +1,27 @@
 // Document éditorial de 24 pages : couverture, grandes tendances (3p), repères astro/numérologie (1p),
 // thèmes (3p), année personnelle & cycle (2p), révélation + profil sacré + synthèse sur 1 page (1p),
 // anges en tableau (1p), 12 mois = 24.
+//
+// Principe de mise en page (v2) :
+//  - le TypeScript ne fait plus de « répartition au jugé » par nombre de caractères ;
+//  - il produit des blocs de contenu (titres, paragraphes, tableaux, cartes) ;
+//  - le navigateur MESURE ensuite ces blocs (voir template.html, window.ajusterMiseEnPage) et :
+//      1. répartit les blocs sur les pages d'une section de façon équilibrée,
+//      2. ajuste la taille du texte pour remplir les pages (aucune page à moitié vide),
+//      3. empêche qu'un titre reste seul en bas de page,
+//      4. harmonise la taille de texte entre toutes les pages d'un même type (les 12 mois, etc.).
+//  - une seule famille de police pour tout le document (définie dans template.html).
 import puppeteer from 'puppeteer-core';
 import { PDFDocument } from 'pdf-lib';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 
 export const NB_PAGES = 24;
+/** Sous ce taux de remplissage, une page est signalée dans les logs comme « trop vide ». */
+const SEUIL_PAGE_VIDE = 0.6;
+/** Longueur maximale d'un bloc de texte (en caractères) avant découpe en paragraphes. */
+const TAILLE_BLOC = 520;
+
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
   'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -89,9 +104,64 @@ export interface DonneesPDF {
   transitsNatals?: Record<string, Transit>;
 }
 
-type Item = { k: 's' | 'p' | 'c'; t: string };
+/** h = titre de partie, s = sous-titre, p = paragraphe, x = bloc HTML déjà échappé. */
+type Item = { k: 'h' | 's' | 'p' | 'x'; t: string };
+
+/** Résultat renvoyé par window.ajusterMiseEnPage() (template.html). */
+interface BilanMiseEnPage {
+  debordements: number[];
+  vides: number[];
+  remplissage: Array<{ page: number; taux: number }>;
+  echelles: Record<string, number>;
+}
 
 const SHELL = readFileSync(fileURLToPath(new URL('./template.html', import.meta.url)), 'utf8');
+
+/* ------------------------------------------------------------------ */
+/*  Thèmes de couleurs                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Chaque thème ne redéfinit que la palette ; la mise en page reste identique. */
+const THEMES: Record<string, Record<string, string>> = {
+  // Par défaut (analyse par le nom) : indigo profond + or
+  cosmos: { '--c1': '#2a1a5e', '--c2': '#5a3cb0', '--accent': '#c9a13a', '--clair': '#f6f3fc', '--clair2': '#ebe4f8', '--couv-a': '#170e3b', '--couv-b': '#3b2889' },
+  // Gémeaux, Balance, Verseau : bleu nuit + azur
+  air: { '--c1': '#17285c', '--c2': '#2c5aa8', '--accent': '#c9a13a', '--clair': '#f2f6fc', '--clair2': '#e1eaf8', '--couv-a': '#0e1a45', '--couv-b': '#2457a6' },
+  // Bélier, Lion, Sagittaire : braise + ambre
+  feu: { '--c1': '#5c1d12', '--c2': '#a8381f', '--accent': '#d9922a', '--clair': '#fdf5ef', '--clair2': '#f9e6d6', '--couv-a': '#3a0e08', '--couv-b': '#a2361c' },
+  // Taureau, Vierge, Capricorne : vert profond + laiton
+  terre: { '--c1': '#163f2b', '--c2': '#2f7050', '--accent': '#bb8c2e', '--clair': '#f2f8f3', '--clair2': '#dfeee3', '--couv-a': '#0d2b1d', '--couv-b': '#2d6e4d' },
+  // Cancer, Scorpion, Poissons : bleu canard + sable
+  eau: { '--c1': '#0e3a4b', '--c2': '#1d7088', '--accent': '#c3a24d', '--clair': '#eff8fa', '--clair2': '#d9eef3', '--couv-a': '#08283a', '--couv-b': '#1b6e86' },
+};
+
+const ELEMENT_PAR_SIGNE: Record<string, string> = {
+  belier: 'feu', lion: 'feu', sagittaire: 'feu',
+  taureau: 'terre', vierge: 'terre', capricorne: 'terre',
+  gemeaux: 'air', balance: 'air', verseau: 'air',
+  cancer: 'eau', scorpion: 'eau', poissons: 'eau',
+};
+
+/** Teinte discrète par trimestre, utilisée sur les pages mensuelles. */
+const TEINTE_MOIS = ['#4f78b5', '#4f78b5', '#4f9a63', '#4f9a63', '#4f9a63', '#d99a2b',
+  '#d99a2b', '#d99a2b', '#b8623a', '#b8623a', '#b8623a', '#4f78b5'];
+
+const sansAccent = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** Thème selon l'élément du signe solaire ; « cosmos » si on analyse par le nom. */
+export function choisirTheme(p: Profil): string {
+  if (p.mode !== 'date' || !p.signe) return 'cosmos';
+  return ELEMENT_PAR_SIGNE[sansAccent(p.signe)] ?? 'cosmos';
+}
+
+function cssTheme(nom: string): string {
+  const vars = THEMES[nom] ?? THEMES.cosmos!;
+  return Object.entries(vars).map(([k, v]) => `${k}:${v};`).join('');
+}
+
+/* ------------------------------------------------------------------ */
+/*  Utilitaires                                                        */
+/* ------------------------------------------------------------------ */
 
 const esc = (s: string) => s
   .replace(/&/g, '&amp;')
@@ -99,21 +169,22 @@ const esc = (s: string) => s
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
-const pied = (n: number, nomBeneficiaire: string) => `
-  <div class="pied">
-    <div class="pied-haut">
-      <span>Mes prévisions annuelles 2027</span>
-      <span>Document appartenant à ${esc(nomBeneficiaire)}</span>
-    </div>
-    <div class="pied-bas">Document confidentiel — Page ${n} / ${NB_PAGES}</div>
-  </div>`;
-const page = (corps: string, classeExtra = '') =>
-  `<section class="page${classeExtra ? ` ${classeExtra}` : ''}">${corps}</section>`;
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const joindrePhrases = (phrases: string[]) =>
-  phrases.map((x) => x.trim()).filter(Boolean).join(' ');
 
-function scinderTexteLong(texte: string, maxLen = 430): string[] {
+/** Assemble des phrases en supprimant les vides et les doublons exacts. */
+const joindrePhrases = (phrases: string[]) => {
+  const vus = new Set<string>();
+  return phrases
+    .map((x) => x.trim())
+    .filter((x) => {
+      if (!x || vus.has(x)) return false;
+      vus.add(x);
+      return true;
+    })
+    .join(' ');
+};
+
+function scinderTexteLong(texte: string, maxLen = TAILLE_BLOC): string[] {
   const propre = texte.trim();
   if (!propre) return [];
   if (propre.length <= maxLen) return [propre];
@@ -133,113 +204,186 @@ function scinderTexteLong(texte: string, maxLen = 430): string[] {
   return blocs;
 }
 
+const premierBloc = (phrases: string[], max: number) =>
+  scinderTexteLong(joindrePhrases(phrases), max)[0] ?? '';
+
 export function libelleDouble(maitre: number, reduit: number): string {
   return maitre > 9 ? `${maitre} (nombre maître), réduit à ${reduit}` : `${reduit}`;
 }
 
-function repartir(items: Item[], n: number): Item[][] {
-  const poids = (i: Item) => i.t.length + (i.k === 's' ? 110 : 0);
-  const total = items.reduce((s, i) => s + poids(i), 0);
-  const cible = total / n;
-  const pages: Item[][] = Array.from({ length: n }, () => []);
-  let pageIdx = 0;
-  let acc = 0;
-  for (const it of items) {
-    if (acc >= cible * (pageIdx + 1) && pageIdx < n - 1) pageIdx++;
-    pages[pageIdx]!.push(it);
-    acc += poids(it);
-  }
-  return pages;
+const degre = (n: number) => `${n.toFixed(2).replace('.', ',')}°`;
+
+function classeDomaine(dom: string): string {
+  const s = sansAccent(dom);
+  if (s.includes('financ')) return 'finances';
+  if (s.includes('sant')) return 'sante';
+  if (s.includes('amour') || s.includes('famille')) return 'amour';
+  if (s.includes('social')) return 'social';
+  if (s.includes('travail') || s.includes('carriere')) return 'travail';
+  return 'neutre';
 }
 
-function rendreFluide(items: Item[]): string {
-  const html: string[] = [];
-  let tamponParagraphes: string[] = [];
+/* ------------------------------------------------------------------ */
+/*  Briques de page                                                    */
+/* ------------------------------------------------------------------ */
 
-  const viderParagraphes = () => {
-    if (tamponParagraphes.length > 0) {
-      html.push(`<p>${esc(tamponParagraphes.join(' '))}</p>`);
-      tamponParagraphes = [];
-    }
-  };
+const pied = (n: number, nomBeneficiaire: string) => `
+  <footer class="pied">
+    <div>
+      <span>Mes prévisions annuelles 2027</span>
+      <span>Document appartenant à ${esc(nomBeneficiaire)}</span>
+    </div>
+    <div>
+      <span>Document confidentiel</span>
+      <span class="num">Page ${n} / ${NB_PAGES}</span>
+    </div>
+  </footer>`;
 
-  for (const it of items) {
-    if (it.k === 's') {
-      viderParagraphes();
-      html.push(`<h3>${esc(it.t)}</h3>`);
-    } else if (it.k === 'p') {
-      for (const morceau of scinderTexteLong(it.t, 430)) {
-        tamponParagraphes.push(morceau);
-        if (tamponParagraphes.join(' ').length >= 430) {
-          viderParagraphes();
-        }
-      }
-    } else {
-      viderParagraphes();
-      html.push(`<div class="ligne">${esc(it.t)}</div>`);
-    }
-  }
-  viderParagraphes();
-  return html.join('');
+interface OptPage {
+  titre: string;
+  corps: string;
+  numero: number;
+  nom: string;
+  /** Identifiant d'une section « fluide » répartie automatiquement sur plusieurs pages. */
+  flux?: string;
+  /** Pages d'un même type dont la taille de texte doit rester identique (ex. les 12 mois). */
+  groupe?: string;
+  classe?: string;
+  style?: string;
 }
 
-function sectionEnPages(titre: string, items: Item[], n: number, numeroDepart: number, nomBeneficiaire: string): string[] {
-  return repartir(items, n).map((m, i) =>
-    page(`<h2>${esc(i === 0 ? titre : `${titre} (suite)`)}</h2>${rendreFluide(m)}${pied(numeroDepart + i, nomBeneficiaire)}`));
+const pageStd = (o: OptPage) =>
+  `<section class="page${o.classe ? ` ${o.classe}` : ''}"${o.flux ? ` data-flux="${o.flux}"` : ''}${o.groupe ? ` data-groupe="${o.groupe}"` : ''}${o.style ? ` style="${esc(o.style)}"` : ''}>
+  <h2>${esc(o.titre)}</h2>
+  <div class="contenu">${o.corps}</div>
+  ${pied(o.numero, o.nom)}
+</section>`;
+
+function rendreUnites(items: Item[]): string {
+  return items.map((it) => {
+    switch (it.k) {
+      case 'h': return `<h3>${esc(it.t)}</h3>`;
+      case 's': return `<h4>${esc(it.t)}</h4>`;
+      case 'x': return it.t;
+      default: return `<p>${esc(it.t)}</p>`;
+    }
+  }).join('');
+}
+
+/** Section fluide : le contenu est placé sur la 1re page, le navigateur le répartit sur les n pages. */
+function sectionFlux(id: string, titre: string, items: Item[], n: number, numeroDepart: number, nom: string): string[] {
+  const unites = rendreUnites(items);
+  return Array.from({ length: n }, (_, i) => pageStd({
+    titre: i === 0 ? titre : `${titre} (suite)`,
+    corps: i === 0 ? unites : '',
+    numero: numeroDepart + i,
+    nom,
+    flux: id,
+  }));
+}
+
+/* ------------------------------------------------------------------ */
+/*  Couverture                                                         */
+/* ------------------------------------------------------------------ */
+
+/** Roue zodiacale décorative (12 secteurs) — SVG sans texte, donc indépendant des polices. */
+function roueSvg(): string {
+  const f = (v: number) => v.toFixed(2);
+  const rayons: string[] = [];
+  const points: string[] = [];
+  for (let k = 0; k < 12; k++) {
+    const a = ((k * 30) - 90) * Math.PI / 180;
+    const b = ((k * 30) - 75) * Math.PI / 180;
+    rayons.push(`<line x1="${f(52 * Math.cos(a))}" y1="${f(52 * Math.sin(a))}" x2="${f(96 * Math.cos(a))}" y2="${f(96 * Math.sin(a))}"/>`);
+    points.push(`<circle cx="${f(90 * Math.cos(b))}" cy="${f(90 * Math.sin(b))}" r="1.7" fill="currentColor" stroke="none"/>`);
+  }
+  return `<svg class="couv-roue" viewBox="-100 -100 200 200" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="0.5">
+      <circle r="98"/><circle r="84"/><circle r="52"/><circle r="30"/><circle r="8"/>
+      ${rayons.join('')}${points.join('')}
+    </g></svg>`;
 }
 
 function couverture(d: DonneesPDF): string {
   const p = d.rapport.profil;
   const parNom = p.mode === 'nom';
-  const lignes = parNom
-    ? '<p><strong>Mode d’analyse :</strong> Prénoms et nom complets (sans date de naissance)</p>'
-    : `<p><strong>Signe solaire :</strong> ${esc(majuscule(p.signe ?? ''))}</p><p><strong>Date de naissance :</strong> ${esc(d.dateNaissance ?? '')}</p>`;
-  const cycle = parNom ? 'Cycle universel 2027' : 'Année personnelle 2027';
-  const universelle = parNom
-    ? ''
-    : `<p><strong>Année universelle 2027 :</strong> ${esc(libelleDouble(p.annee_universelle.maitre, p.annee_universelle.reduit))}</p>`;
-  return page(`
-    <div class="cover">
-      <div>
-        <h2>Édition 2027</h2>
+  const ligne = (l: string, v: string) =>
+    `<div class="meta-ligne"><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`;
+  const lignes = [
+    ligne('Établi pour', p.nom),
+    parNom
+      ? ligne('Mode d’analyse', 'Prénoms et nom complets (sans date de naissance)')
+      : ligne('Signe solaire', majuscule(p.signe ?? '')) + ligne('Date de naissance', d.dateNaissance ?? ''),
+    ligne(parNom ? 'Cycle universel 2027' : 'Année personnelle 2027', libelleDouble(p.annee_personnelle_maitre, p.annee_personnelle)),
+    parNom ? '' : ligne('Année universelle 2027', libelleDouble(p.annee_universelle.maitre, p.annee_universelle.reduit)),
+  ].join('');
+
+  return `<section class="page couv">
+    <div class="couv-cadre"></div>
+    ${roueSvg()}
+    <div class="couv-corps">
+      <div class="couv-haut">
+        <p class="couv-edition">Édition 2027</p>
         <h1>Mes prévisions annuelles</h1>
-        <p class="sous-titre">${parNom
+        <p class="couv-sous">${parNom
           ? 'Étude personnalisée par numérologie et dynamique vibratoire annuelle'
           : 'Étude personnalisée en astrologie tropicale, numérologie et symbolique sacrée'}</p>
       </div>
-      <div class="meta">
-        <p><strong>Établi pour :</strong> ${esc(p.nom)}</p>
-        ${lignes}
-        <p><strong>${cycle} :</strong> ${esc(libelleDouble(p.annee_personnelle_maitre, p.annee_personnelle))}</p>
-        ${universelle}
-      </div>
-      <div class="pied-couverture">Document confidentiel d’accompagnement annuel</div>
-    </div>`);
+      <dl class="meta">${lignes}</dl>
+      <p class="couv-pied">Document confidentiel d’accompagnement annuel</p>
+    </div>
+  </section>`;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Contenu commun : grandes tendances, thèmes, cycles                 */
+/* ------------------------------------------------------------------ */
+
+/** Clé de tri chronologique d'un repère du type « 10 février–4 mars : Mercure rétrograde ». */
+function cleDate(ev: string): number {
+  const m = ev.trim().match(/^(\d{1,2}|1er)(?:\s*[–-]\s*\d{1,2})?\s+(\p{L}+)/u);
+  if (!m) return 9999;
+  const mois = MOIS_FR.indexOf(m[2]!.toLowerCase());
+  if (mois < 0) return 9999;
+  return mois * 40 + parseInt(m[1]!, 10);
+}
+
+function htmlCalendrier(evts: string[]): string {
+  const tries = evts
+    .map((e, i) => ({ e: e.trim(), i, k: cleDate(e) }))
+    .filter((x) => x.e)
+    .sort((a, b) => a.k - b.k || a.i - b.i);
+  const lignes = tries.map(({ e }) => {
+    const i = e.indexOf(':');
+    return i === -1
+      ? `<div class="evt">${esc(e)}</div>`
+      : `<div class="evt"><strong>${esc(e.slice(0, i).trim())}</strong> ${esc(e.slice(i + 1).trim())}</div>`;
+  });
+  return `<div class="calendrier">${lignes.join('')}</div>`;
 }
 
 function itemsGrandes(g: ContenuCommun['grandes']): Item[] {
   const it: Item[] = [];
-  if (g.paragraphes.length) {
-    for (const bloc of scinderTexteLong(joindrePhrases(g.paragraphes), 430)) {
-      it.push({ k: 'p', t: bloc });
-    }
-  }
+  const texte = (phrases: string[]) => {
+    for (const bloc of scinderTexteLong(joindrePhrases(phrases), TAILLE_BLOC)) it.push({ k: 'p', t: bloc });
+  };
+  texte(g.paragraphes);
   if (g.annee_universelle.length) {
-    it.push({ k: 's', t: 'Année universelle 2027' });
-    for (const bloc of scinderTexteLong(joindrePhrases(g.annee_universelle), 430)) {
-      it.push({ k: 'p', t: bloc });
-    }
+    it.push({ k: 'h', t: 'Année universelle 2027' });
+    texte(g.annee_universelle);
   }
-  if (g.axes.length) {
-    it.push({ k: 's', t: "Axes structurants de l'année" });
-    for (const a of g.axes) {
+  // Un axe sans contenu n'affiche pas de titre (évite les titres « orphelins »).
+  const axes = g.axes.filter((a) => a.points.length);
+  if (axes.length) {
+    it.push({ k: 'h', t: "Axes structurants de l'année" });
+    for (const a of axes) {
       it.push({ k: 's', t: a.domaine });
-      if (a.points.length) it.push({ k: 'p', t: joindrePhrases(a.points) });
+      texte(a.points);
     }
   }
   if (g.calendrier.length) {
-    it.push({ k: 's', t: 'Repères majeurs du calendrier' });
-    it.push({ k: 'p', t: g.calendrier.join(' · ') });
+    it.push({ k: 'h', t: 'Repères majeurs du calendrier' });
+    it.push({ k: 'x', t: htmlCalendrier(g.calendrier) });
   }
   return it;
 }
@@ -247,44 +391,72 @@ function itemsGrandes(g: ContenuCommun['grandes']): Item[] {
 function itemsThematiques(th: ContenuCommun['thematiques']): Item[] {
   const it: Item[] = [];
   for (const t of th) {
-    it.push({ k: 's', t: t.libelle });
-    if (t.phrases.length) {
-      for (const bloc of scinderTexteLong(joindrePhrases(t.phrases), 430)) {
-        it.push({ k: 'p', t: bloc });
-      }
-    }
+    const blocs = scinderTexteLong(joindrePhrases(t.phrases), TAILLE_BLOC);
+    if (!blocs.length) continue;
+    it.push({ k: 'h', t: t.libelle });
+    for (const b of blocs) it.push({ k: 'p', t: b });
   }
   return it;
 }
 
+/** Un bloc par « Année personnelle N », avec mise en valeur du cycle de la personne. */
+function itemsCycles(cycles: string[], cyclePerso: number): Item[] {
+  const texte = joindrePhrases(cycles);
+  const parties = texte.split(/\s+(?=Année personnelle \d+\s*:)/).map((s) => s.trim()).filter(Boolean);
+  const items: Item[] = [];
+  for (const partie of parties) {
+    const m = partie.match(/^Année personnelle (\d+)\s*:\s*([\s\S]*)$/);
+    if (!m) {
+      for (const b of scinderTexteLong(partie, TAILLE_BLOC)) items.push({ k: 'p', t: b });
+      continue;
+    }
+    const num = Number(m[1]);
+    const actif = num === cyclePerso;
+    items.push({
+      k: 'x',
+      t: `<div class="cycle${actif ? ' actif' : ''}">
+        <div class="cycle-num">${num}</div>
+        <div class="cycle-txt"><h4>Année personnelle ${num}${actif ? ' — votre cycle' : ''}</h4><p>${esc(m[2]!.trim())}</p></div>
+      </div>`,
+    });
+  }
+  return items;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Repères astro / numérologie                                        */
+/* ------------------------------------------------------------------ */
+
 function pageCentrale(d: DonneesPDF, n: number): string {
   const p = d.rapport.profil;
   if (p.mode === 'date') {
+    const mvt = (r: boolean) => `<span class="mvt${r ? ' retro' : ''}">${r ? 'Rétrograde' : 'Direct'}</span>`;
     const tableauNatal = (donnees: Record<string, Transit>) =>
       Object.values(donnees)
-        .map(
-          (t) =>
-            `<tr><td>${esc(t.planete)}</td><td>${esc(majuscule(t.signe))}</td><td>${t.degre.toFixed(2)}°</td><td>${t.retrograde ? 'Rétrograde' : 'Direct'}</td></tr>`
-        )
+        .map((t) => `<tr><td>${esc(t.planete)}</td><td>${esc(majuscule(t.signe))}</td><td>${degre(t.degre)}</td><td>${mvt(t.retrograde)}</td></tr>`)
         .join('');
     const tableauTransits2027 = (donnees: Record<string, Transit>) =>
       Object.entries(donnees)
         .map(([cle, t]) => {
           const periode = PERIODES_TRANSITS_2027[cle.toLowerCase()] ?? PERIODES_TRANSITS_2027[t.planete.toLowerCase()] ?? 'Suivi progressif sur l’année 2027';
-          return `<tr><td>${esc(t.planete)}</td><td>${esc(majuscule(t.signe))}</td><td>${t.degre.toFixed(2)}°</td><td>${t.retrograde ? 'Rétrograde' : 'Direct'}</td><td>${esc(periode)}</td></tr>`;
+          return `<tr><td>${esc(t.planete)}</td><td>${esc(majuscule(t.signe))}</td><td>${degre(t.degre)}</td><td>${mvt(t.retrograde)}</td><td>${esc(periode)}</td></tr>`;
         })
         .join('');
 
     const blocNatal = d.transitsNatals && Object.keys(d.transitsNatals).length > 0
-      ? `<div><h3>Thème natal (${esc(d.dateNaissance ?? '')})</h3>
+      ? `<div class="bloc"><h3>Thème natal (${esc(d.dateNaissance ?? '')})</h3>
          <table><thead><tr><th>Astre</th><th>Signe</th><th>Degré</th><th>Mouvement</th></tr></thead><tbody>${tableauNatal(d.transitsNatals)}</tbody></table></div>`
       : '';
-    const blocTransits = `<div><h3>Transits majeurs 2027 &amp; périodes de réalisation</h3>
-      <table><thead><tr><th>Planète</th><th>Signe (1er janv.)</th><th>Degré</th><th>Mouvement</th><th>Périodes / Mois en 2027</th></tr></thead><tbody>${tableauTransits2027(d.transits)}</tbody></table></div>`;
+    const blocTransits = `<div class="bloc"><h3>Transits majeurs 2027 &amp; périodes de réalisation</h3>
+      <table class="t-transits"><thead><tr><th>Planète</th><th>Signe (1er janv.)</th><th>Degré</th><th>Mouvement</th><th>Périodes / Mois en 2027</th></tr></thead><tbody>${tableauTransits2027(d.transits)}</tbody></table></div>`;
+    const note = `<div class="note"><h3>Lire ces repères</h3>
+      <p><strong>Direct</strong> : l’astre avance normalement dans le zodiaque. <strong>Rétrograde</strong> : il paraît reculer ; la période invite à relire, vérifier et consolider plutôt qu’à lancer. Le <strong>degré</strong> situe l’astre dans son signe, de 0° à 30°.</p></div>`;
 
-    return page(`<h2>Repères astronomiques personnels &amp; calendrier 2027</h2>
-      <p>Vos positions natales sont placées ci-dessus, suivies des transits de 2027 et des mois clés où leurs mouvements se déploient.</p>
-      ${blocNatal}${blocTransits}${pied(n, p.nom)}`);
+    return pageStd({
+      titre: 'Repères astronomiques personnels & calendrier 2027',
+      corps: `<p class="intro">Vos positions natales sont présentées ci-dessous, suivies des transits de 2027 et des périodes où leurs mouvements se déploient.</p>${blocNatal}${blocTransits}${note}`,
+      numero: n, nom: p.nom, groupe: 'centrale', classe: 'blocs',
+    });
   }
 
   const lignes: Array<[string, string | number]> = [
@@ -293,19 +465,33 @@ function pageCentrale(d: DonneesPDF, n: number): string {
     ['Nombre intime (consonnes du nom)', p.nombre_intime],
     ['Année universelle 2027', libelleDouble(p.annee_universelle.maitre, p.annee_universelle.reduit)],
   ];
-  const t = lignes.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${esc(String(v))}</td></tr>`).join('');
-  return page(`<h2>Les nombres de votre nom</h2>
-    <p>Ce profil s’appuie sur l’analyse numérologique de vos prénoms et nom complets.</p>
-    <table><thead><tr><th>Repère</th><th>Valeur</th></tr></thead><tbody>${t}</tbody></table>${pied(n, p.nom)}`);
+  const t = lignes.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="val">${esc(String(v))}</td></tr>`).join('');
+  return pageStd({
+    titre: 'Les nombres de votre nom',
+    corps: `<p class="intro">Ce profil s’appuie sur l’analyse numérologique de vos prénoms et nom complets.</p>
+      <div class="bloc"><table class="t-nombres"><thead><tr><th>Repère</th><th>Valeur</th></tr></thead><tbody>${t}</tbody></table></div>
+      <div class="note"><h3>Lire ces repères</h3>
+      <p>Chaque nombre s’obtient en additionnant la valeur des lettres de vos prénoms et nom, puis en réduisant le total à un chiffre ; les nombres maîtres 11, 22 et 33 sont conservés.</p></div>`,
+    numero: n, nom: p.nom, groupe: 'centrale', classe: 'blocs',
+  });
 }
 
-/** Page unique fusionnant Révélation annuelle, Identité sacrée / Fâ et Synthèse du signe. */
+/* ------------------------------------------------------------------ */
+/*  Révélation + profil sacré + synthèse (1 page)                      */
+/* ------------------------------------------------------------------ */
+
+function cartesDomaines(items: Array<[string, string, string]>): string {
+  return items.map(([cls, lib, texte], i, tab) =>
+    `<div class="carte d-${cls}${i === tab.length - 1 && tab.length % 2 === 1 ? ' large' : ''}"><h3>${esc(lib)}</h3><p>${esc(texte)}</p></div>`).join('');
+}
+
 function pageRevelationEtSyntheseUnique(d: DonneesPDF, n: number): string {
   const p = d.rapport.profil;
   const sp = p.spirituel;
   const syn = d.rapport.synthese_signe;
-  const revBlocs = scinderTexteLong(joindrePhrases(d.rapport.revelation), 460)
-    .slice(0, 2)
+
+  const revBlocs = scinderTexteLong(joindrePhrases(d.rapport.revelation), TAILLE_BLOC)
+    .slice(0, 3)
     .map((b) => `<p>${esc(b)}</p>`)
     .join('');
 
@@ -314,72 +500,78 @@ function pageRevelationEtSyntheseUnique(d: DonneesPDF, n: number): string {
     const archanges = sp.archange_periode
       ? `${sp.archange} (${sp.jour_semaine}) & ${sp.archange_periode.nom} (période)`
       : `${sp.archange} (${sp.jour_semaine})`;
-    const ligneRepères = [
-      `Archanges : ${archanges}`,
-      sp.planete_regente ? `Planète : ${sp.planete_regente}` : '',
-      sp.divinite_protectrice ? `Protection : ${sp.divinite_protectrice}` : '',
-      sp.chemin_de_vie ? `Chemin de vie : ${sp.chemin_de_vie}` : '',
-      sp.couleurs_chance?.length ? `Couleurs : ${sp.couleurs_chance.join(', ')}` : '',
-      sp.animal_porte_bonheur ? `Allié : ${sp.animal_porte_bonheur}` : '',
-    ].filter(Boolean).join(' · ');
+    const reperes: Array<[string, string, boolean]> = [
+      ['Archanges', archanges, true],
+      ['Planète', sp.planete_regente ?? '', false],
+      ['Protection', sp.divinite_protectrice ?? '', false],
+      ['Chemin de vie', sp.chemin_de_vie ? String(sp.chemin_de_vie) : '', false],
+      ['Couleurs', sp.couleurs_chance?.length ? sp.couleurs_chance.join(', ') : '', false],
+      ['Allié', sp.animal_porte_bonheur ?? '', false],
+    ];
+    const reperesHtml = reperes
+      .filter(([, v]) => v)
+      .map(([l, v, large]) => `<div class="repere${large ? ' large' : ''}"><span class="r-lib">${esc(l)}</span><span class="r-val">${esc(v)}</span></div>`)
+      .join('');
 
-    const faTexte = sp.signe_medji
-      ? `<strong>Fâ — ${esc(sp.signe_medji.nom)} (« ${esc(sp.signe_medji.titre)} ») :</strong> ${esc(scinderTexteLong(sp.signe_medji.prophetie, 240)[0] ?? '')} ${sp.signe_medji.conseil_2027 ? `<em>Cap 2027 :</em> ${esc(scinderTexteLong(sp.signe_medji.conseil_2027, 180)[0] ?? '')}` : ''}`
-      : '';
+    const fa = sp.signe_medji;
+    let faTexte = '';
+    if (fa) {
+      const titreFa = fa.titre && fa.titre.startsWith(fa.nom) ? fa.titre : (fa.titre ? `${fa.nom} (« ${fa.titre} »)` : fa.nom);
+      faTexte = `<p class="fa"><strong>Fâ — ${esc(titreFa)} :</strong> ${esc(premierBloc([fa.prophetie], 600))}${fa.conseil_2027 ? ` <em>Cap 2027 :</em> ${esc(premierBloc([fa.conseil_2027], 400))}` : ''}</p>`;
+    }
     const vigTexte = [
       sp.vigilances_sante ? `<strong>Santé :</strong> ${esc(sp.vigilances_sante)}` : '',
       sp.interdictions?.length ? `<strong>Vigilance :</strong> ${esc(sp.interdictions.slice(0, 4).join(', '))}` : '',
     ].filter(Boolean).join(' · ');
 
-    blocSacre = `
+    blocSacre = `<div class="bloc sacre">
       <h3>Identité sacrée &amp; Géomancie Fâ</h3>
-      <div class="bloc-repères-sacres">
-        <div>${esc(ligneRepères)}</div>
-        ${faTexte ? `<div style="margin-top:3px;">${faTexte}</div>` : ''}
-        ${vigTexte ? `<div style="margin-top:3px;">${vigTexte}</div>` : ''}
-      </div>`;
+      <div class="reperes">${reperesHtml}</div>
+      ${faTexte}
+      ${vigTexte ? `<p class="vigilance">${vigTexte}</p>` : ''}
+    </div>`;
   } else {
-    blocSacre = `
-      <div class="bloc-repères-sacres">
-        <strong>Nombres :</strong> Expression ${p.nombre_expression} · Âme ${p.nombre_ame} · Intime ${p.nombre_intime} · Cycle universel ${esc(libelleDouble(p.annee_universelle.maitre, p.annee_universelle.reduit))}.
-      </div>`;
+    blocSacre = `<div class="bloc sacre">
+      <h3>Vos nombres</h3>
+      <div class="reperes">
+        <div class="repere"><span class="r-lib">Expression</span><span class="r-val">${p.nombre_expression}</span></div>
+        <div class="repere"><span class="r-lib">Âme</span><span class="r-val">${p.nombre_ame}</span></div>
+        <div class="repere"><span class="r-lib">Intime</span><span class="r-val">${p.nombre_intime}</span></div>
+        <div class="repere large"><span class="r-lib">Cycle universel</span><span class="r-val">${esc(libelleDouble(p.annee_universelle.maitre, p.annee_universelle.reduit))}</span></div>
+      </div></div>`;
   }
 
   let blocDomaines = '';
   if (syn?.domaines) {
-    const labels: Array<[string, string]> = [
-      ['finances', 'Finances'],
-      ['sante', 'Santé'],
-      ['amour_famille', 'Amour & famille'],
-      ['vie_sociale', 'Vie sociale'],
-      ['travail', 'Travail'],
+    const labels: Array<[string, string, string]> = [
+      ['finances', 'Finances', 'finances'],
+      ['sante', 'Santé', 'sante'],
+      ['amour_famille', 'Amour & famille', 'amour'],
+      ['vie_sociale', 'Vie sociale', 'social'],
+      ['travail', 'Travail', 'travail'],
     ];
     const cartes = labels
-      .map(([cle, lib]) => {
-        const resume = scinderTexteLong(joindrePhrases(syn.domaines[cle] ?? []), 190)[0] ?? '';
-        if (!resume) return '';
-        return `<div class="carte-synthese-domaine"><strong>${esc(lib)} :</strong> ${esc(resume)}</div>`;
-      })
-      .filter(Boolean)
-      .join('');
-    if (cartes) {
-      blocDomaines = `
+      .map(([cle, lib, cls]): [string, string, string] => [cls, lib, premierBloc(syn.domaines[cle] ?? [], 320)])
+      .filter(([, , texte]) => texte);
+    if (cartes.length) {
+      blocDomaines = `<div class="bloc">
         <h3>Synthèse annuelle — ${esc(majuscule(syn.signe))}</h3>
-        <div class="grille-synthese-domaines">${cartes}</div>`;
+        <div class="grille-domaines">${cartesDomaines(cartes)}</div>
+      </div>`;
     }
   }
 
-  return page(`
-    <h2>Révélation, Profil sacré &amp; Synthèse 2027</h2>
-    <h3>Révélation annuelle</h3>
-    ${revBlocs}
-    ${blocSacre}
-    ${blocDomaines}
-    ${pied(n, p.nom)}
-  `, 'page-synthese-unique');
+  return pageStd({
+    titre: 'Révélation, Profil sacré & Synthèse 2027',
+    corps: `<div class="bloc"><h3>Révélation annuelle</h3>${revBlocs}</div>${blocSacre}${blocDomaines}`,
+    numero: n, nom: p.nom, groupe: 'synthese', classe: 'blocs',
+  });
 }
 
-/** Tableau des anges de l'année 2027 sur 1 page (deux blocs côte à côte). */
+/* ------------------------------------------------------------------ */
+/*  Anges                                                              */
+/* ------------------------------------------------------------------ */
+
 function pageAnges(anges: string[], n: number, nomBeneficiaire: string): string {
   const parserLigne = (ligne: string): [string, string] => {
     const idx = ligne.indexOf(':');
@@ -387,9 +579,6 @@ function pageAnges(anges: string[], n: number, nomBeneficiaire: string): string 
     return [ligne.slice(0, idx).trim(), ligne.slice(idx + 1).trim()];
   };
   const milieu = Math.ceil(anges.length / 2);
-  const gauche = anges.slice(0, milieu);
-  const droite = anges.slice(milieu);
-
   const rendreColonne = (liste: string[]) => `
     <table>
       <thead><tr><th>Ange</th><th>Période 2027</th></tr></thead>
@@ -401,68 +590,86 @@ function pageAnges(anges: string[], n: number, nomBeneficiaire: string): string 
       </tbody>
     </table>`;
 
-  return page(`
-    <h2>Les anges de l'année 2027</h2>
-    <p>Répartition des périodes angéliques de l’année 2027 présentée sous forme de tableau de repère.</p>
-    <div class="grille-anges-table">
-      ${rendreColonne(gauche)}
-      ${rendreColonne(droite)}
-    </div>
-    ${pied(n, nomBeneficiaire)}
-  `);
+  return pageStd({
+    titre: "Les anges de l'année 2027",
+    corps: `<p class="intro">Répartition des périodes angéliques de l’année 2027 présentée sous forme de tableau de repère.</p>
+      <div class="grille-anges">${rendreColonne(anges.slice(0, milieu))}${rendreColonne(anges.slice(milieu))}</div>`,
+    numero: n, nom: nomBeneficiaire, groupe: 'anges',
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Pages mensuelles                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Regroupe les conseils par domaine (plus de « Santé » répété deux fois). */
+function conseilsHtml(conseils: Conseil[]): string {
+  const retenus = conseils.slice(0, 3).filter((c) => c.texte.trim());
+  if (!retenus.length) {
+    return '<div class="conseil d-neutre"><span class="etiq">Cap</span><span>Poursuivez vos priorités avec régularité et discernement.</span></div>';
+  }
+  const groupes = new Map<string, string[]>();
+  for (const c of retenus) {
+    const cle = c.domaine.trim();
+    groupes.set(cle, [...(groupes.get(cle) ?? []), c.texte.trim()]);
+  }
+  return Array.from(groupes.entries())
+    .map(([dom, textes]) => `<div class="conseil d-${classeDomaine(dom)}"><span class="etiq">${esc(dom)}</span><span>${esc(textes.join(' '))}</span></div>`)
+    .join('');
 }
 
 function pageMoisUnique(m: MoisDonnees, n: number, nomBeneficiaire: string): string {
-  const nom = majuscule(MOIS_FR[Number(m.mois.slice(5, 7)) - 1]!);
+  const idx = Number(m.mois.slice(5, 7)) - 1;
+  const nom = majuscule(MOIS_FR[idx]!);
   const cycle = m.libelle_cycle === 'universel' ? 'Cycle universel' : 'Année personnelle';
-  const moisL = m.libelle_cycle === 'universel' ? 'mois universel' : 'mois personnel';
-  const doms: Array<[string, string]> = [
-    ['finances', 'Finances & argent'],
-    ['sante', 'Santé & énergie'],
-    ['amour_famille', 'Amour & famille'],
-    ['vie_sociale', 'Vie sociale'],
-    ['travail', 'Travail & carrière'],
+  const moisL = m.libelle_cycle === 'universel' ? 'Mois universel' : 'Mois personnel';
+  const doms: Array<[string, string, string]> = [
+    ['finances', 'Finances & argent', 'finances'],
+    ['sante', 'Santé & énergie', 'sante'],
+    ['amour_famille', 'Amour & famille', 'amour'],
+    ['vie_sociale', 'Vie sociale', 'social'],
+    ['travail', 'Travail & carrière', 'travail'],
   ];
-  const cartes = doms
-    .map(([cle, libelle]) => {
-      const texte = joindrePhrases(m.tendances[cle] ?? []);
-      return `<div class="bloc-domaine"><h3>${esc(libelle)}</h3><p>${esc(texte || 'Aucune tendance spécifique ce mois-ci.')}</p></div>`;
-    })
-    .join('');
-  const conseilsHtml = m.conseils.length
-    ? m.conseils.slice(0, 3).map((c) => `<div class="conseil-item"><strong>${esc(c.domaine)} :</strong> ${esc(c.texte)}</div>`).join('')
-    : '<div class="conseil-item">Poursuivez vos priorités avec régularité et discernement.</div>';
+  const cartes = cartesDomaines(
+    doms.map(([cle, libelle, cls]): [string, string, string] =>
+      [cls, libelle, joindrePhrases(m.tendances[cle] ?? []) || 'Aucune tendance spécifique ce mois-ci.']),
+  );
 
-  return page(`<h2>${esc(nom)} 2027</h2>
-    <p>${esc(m.ciel)}</p>
+  const corps = `
+    <p class="ciel">${esc(m.ciel)}</p>
     <div class="encadre">
-      <strong>Tonalité :</strong> ${esc(m.tonalite)}<br/>
-      <strong>${esc(cycle)} :</strong> ${m.annee_personnelle} · <strong>${esc(majuscule(moisL))} :</strong> ${m.mois_personnel}
+      <div><strong>Tonalité :</strong> ${esc(m.tonalite)}</div>
+      <div class="puces"><span>${esc(cycle)} <b>${m.annee_personnelle}</b></span><span>${esc(moisL)} <b>${m.mois_personnel}</b></span></div>
     </div>
-    <div class="grille-mois">${cartes}</div>
-    <div class="conseils-mois"><h3>Conseils clés du mois</h3>${conseilsHtml}</div>
-    ${pied(n, nomBeneficiaire)}`);
+    <div class="grille-domaines extensible">${cartes}</div>
+    <div class="conseils"><h3>Conseils clés du mois</h3>${conseilsHtml(m.conseils)}</div>`;
+
+  return pageStd({
+    titre: `${nom} 2027`,
+    corps,
+    numero: n, nom: nomBeneficiaire, groupe: 'mois', classe: 'mois',
+    style: `--saison:${TEINTE_MOIS[idx] ?? '#4f78b5'}`,
+  });
 }
+
+/* ------------------------------------------------------------------ */
+/*  Assemblage                                                         */
+/* ------------------------------------------------------------------ */
 
 /** Assemble le document (24 pages) :
  *  1 couverture, 3 grandes tendances, 1 repères astro/numérologie, 3 thèmes, 2 cycles personnels,
  *  1 révélation + profil sacré + synthèse fusionnés, 1 anges en tableau, 12 mois = 24. */
 export function construireHtml(d: DonneesPDF): string {
-  const nomBeneficiaire = d.rapport.profil.nom;
+  const profil = d.rapport.profil;
+  const nomBeneficiaire = profil.nom;
   const pages: string[] = [couverture(d)];
   let n = 2;
   const ajouter = (lot: string[]) => { pages.push(...lot); n += lot.length; };
 
-  ajouter(sectionEnPages('Grandes tendances 2027', itemsGrandes(d.commun.grandes), 3, n, nomBeneficiaire));
+  ajouter(sectionFlux('grandes', 'Grandes tendances 2027', itemsGrandes(d.commun.grandes), 3, n, nomBeneficiaire));
   ajouter([pageCentrale(d, n)]);
-  ajouter(sectionEnPages("Tendances de l'année par thème", itemsThematiques(d.commun.thematiques), 3, n, nomBeneficiaire));
-  ajouter(sectionEnPages(
-    'Année personnelle et cycle universel',
-    scinderTexteLong(joindrePhrases(d.commun.cycles), 430).map((t) => ({ k: 'p' as const, t })),
-    2,
-    n,
-    nomBeneficiaire
-  ));
+  ajouter(sectionFlux('themes', "Tendances de l'année par thème", itemsThematiques(d.commun.thematiques), 3, n, nomBeneficiaire));
+  ajouter(sectionFlux('cycles', 'Année personnelle et cycle universel', itemsCycles(d.commun.cycles, profil.annee_personnelle), 2, n, nomBeneficiaire));
   ajouter([pageRevelationEtSyntheseUnique(d, n)]);
   ajouter([pageAnges(d.commun.anges, n, nomBeneficiaire)]);
 
@@ -471,7 +678,9 @@ export function construireHtml(d: DonneesPDF): string {
   }
 
   if (pages.length !== NB_PAGES) throw new Error(`Génération : ${pages.length} pages au lieu de ${NB_PAGES}.`);
-  return SHELL.replace('{{CORPS}}', () => pages.join('\n'));
+  return SHELL
+    .replace('{{THEME}}', () => cssTheme(choisirTheme(profil)))
+    .replace('{{CORPS}}', () => pages.join('\n'));
 }
 
 export async function genererPdf(d: DonneesPDF): Promise<Buffer> {
@@ -480,10 +689,28 @@ export async function genererPdf(d: DonneesPDF): Promise<Buffer> {
     args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   try {
     const page = await navigateur.newPage();
+    // Mesurer exactement comme à l'impression : même média, même largeur de page (A4 ≈ 794 px).
+    await page.setViewport({ width: 794, height: 1123 });
+    await page.emulateMediaType('print');
     await page.setContent(html, { waitUntil: 'load' });
-    const debordements = await page.evaluate(() =>
-      [...document.querySelectorAll('.page')].map((el, i) => (el.scrollHeight > el.clientHeight + 2 ? i + 1 : 0)).filter((n) => n > 0));
-    if (debordements.length > 0) throw new Error(`Texte trop long, débordement sur les pages : ${debordements.join(', ')}`);
+
+    // Attend les polices, puis répartit / ajuste le contenu (string : évite toute transformation du compilateur).
+    const bilan = await page.evaluate(
+      'document.fonts.ready.then(function () { return window.ajusterMiseEnPage(); })',
+    ) as BilanMiseEnPage;
+
+    if (bilan.debordements.length > 0) {
+      throw new Error(`Texte trop long, débordement sur les pages : ${bilan.debordements.join(', ')}`);
+    }
+    if (bilan.vides.length > 0) {
+      throw new Error(`Pages sans contenu : ${bilan.vides.join(', ')}`);
+    }
+    for (const r of bilan.remplissage) {
+      if (r.taux < SEUIL_PAGE_VIDE) {
+        console.warn(`[pdf] page ${r.page} remplie à ${Math.round(r.taux * 100)} % seulement (contenu court).`);
+      }
+    }
+
     const pdf = Buffer.from(await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true }));
     const verif = await PDFDocument.load(pdf);
     if (verif.getPageCount() !== NB_PAGES) throw new Error(`PDF : ${verif.getPageCount()} pages au lieu de ${NB_PAGES}.`);
