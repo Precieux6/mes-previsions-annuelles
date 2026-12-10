@@ -275,7 +275,7 @@ function CommandeWizard() {
                 </div>
               </div>
               <p className="live-aura-foot">
-                ✨ Votre signature unique servira à bâtir votre révélation personnalisée et vos 14 pistes audio.
+                ✨ Votre signature unique servira à bâtir votre révélation personnalisée et vos notes vocales.
               </p>
             </div>
           )}
@@ -424,8 +424,8 @@ function CommandeWizard() {
           </div>
 
           <div className="floating-deliverables">
-            <span className="deliverable-chip">📄 PDF 38 pages sur mesure</span>
-            <span className="deliverable-chip">🎧 14 pistes audio HD</span>
+            <span className="deliverable-chip">📄 PDF 40 pages sur mesure</span>
+            <span className="deliverable-chip">🎧 Notes vocales HD</span>
             <span className="deliverable-chip">🌌 Révélation Fâ &amp; Universelle</span>
             <span className="deliverable-chip">🧾 Reçu QR certifié</span>
           </div>
@@ -591,15 +591,23 @@ function libellePisteAudio(docType: string): { titre: string; sousTitre: string 
   return { titre: `Note vocale · ${docType}`, sousTitre: 'Document audio HD' };
 }
 
+/** Phase d'affichage initiale : l'intro n'est montrée qu'une fois par commande, calculée avant le premier rendu. */
+function phaseInitiale(reference: string): 'intro' | 'key_points' {
+  return sessionStorage.getItem(`mpa_intro_seen_${reference}`) ? 'key_points' : 'intro';
+}
+
 /** Écran de suivi, points clés post-voix, et téléchargement des prévisions après paiement */
 function Suivi({ reference }: { reference: string }) {
   const [order, setOrder] = useState<any>(null);
   const [documents, setDocuments] = useState<Array<{ doc_type: string }>>([]);
   const [erreur, setErreur] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
-  const [phasePostPaiement, setPhasePostPaiement] = useState<'intro' | 'key_points' | 'forecasts'>('key_points');
+  const [phasePostPaiement, setPhasePostPaiement] = useState<'intro' | 'key_points' | 'forecasts'>(() =>
+    phaseInitiale(reference)
+  );
   const jeton = localStorage.getItem(`mpa_token_${reference}`) ?? '';
 
+  // Tous les hooks sont déclarés ici, avant tout retour conditionnel.
   useEffect(() => {
     if (!jeton) {
       setErreur('Jeton de commande introuvable sur cet appareil.');
@@ -608,6 +616,7 @@ function Suivi({ reference }: { reference: string }) {
     }
 
     let arret = false;
+    let minuteur: ReturnType<typeof setTimeout> | null = null;
 
     async function chargerStatut() {
       try {
@@ -615,6 +624,7 @@ function Suivi({ reference }: { reference: string }) {
           headers: { Authorization: `Bearer ${jeton}` },
         });
         const data = await r.json();
+        if (arret) return;
         if (!r.ok) {
           setErreur(data.error || 'Impossible de charger le statut de la commande.');
           setLoading(false);
@@ -625,11 +635,11 @@ function Suivi({ reference }: { reference: string }) {
         setDocuments(data.documents || []);
         setLoading(false);
 
-        // Si la commande n'est pas encore terminée, on vérifie à nouveau
-        if (!arret && !['completed', 'failed'].includes(data.order?.status)) {
-          setTimeout(chargerStatut, 4000);
+        if (!['completed', 'failed'].includes(data.order?.status)) {
+          minuteur = setTimeout(chargerStatut, 4000);
         }
-      } catch (e) {
+      } catch {
+        if (arret) return;
         setErreur('Erreur de connexion lors du suivi.');
         setLoading(false);
       }
@@ -638,106 +648,11 @@ function Suivi({ reference }: { reference: string }) {
     chargerStatut();
     return () => {
       arret = true;
+      if (minuteur !== null) clearTimeout(minuteur);
     };
   }, [reference, jeton]);
 
-  async function telechargerDocument(type: string) {
-    try {
-      const r = await fetch(`/api/files?ref=${encodeURIComponent(reference)}&type=${encodeURIComponent(type)}&format=json`, {
-        headers: { Authorization: `Bearer ${jeton}` },
-      });
-      const data = await r.json().catch(() => ({}));
-      if (r.ok && data?.url) {
-        const win = window.open(data.url, '_blank');
-        if (!win) {
-          window.location.assign(data.url);
-        }
-      } else {
-        alert(data?.error || `Téléchargement en cours de préparation (${r.status}).`);
-      }
-    } catch {
-      alert('Impossible de joindre le serveur pour le téléchargement. Veuillez réessayer.');
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="app-container">
-        <div className="step-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
-          <p style={{ fontSize: '1.2rem', color: 'var(--ink)' }}>Vérification du paiement en cours…</p>
-          <p className="form-hint" style={{ marginTop: '8px' }}>Veuillez patienter quelques instants.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (erreur) {
-    return (
-      <div className="app-container">
-        <div className="step-card">
-          <h2 className="step-card-title" style={{ color: 'var(--danger)' }}>Information</h2>
-          <p style={{ margin: '14px 0' }}>{erreur}</p>
-          <a href="/" className="btn btn-secondary">Retour à l'accueil</a>
-        </div>
-      </div>
-    );
-  }
-
-  // Découpage du nom
-  const parts = String(order?.full_name || '').trim().split(/\s+/);
-  const nomFamille = parts[0] || 'TOSSOU';
-  const prenoms = parts.slice(1).join(' ') || '';
-
-  // Extraction contact
-  const contactParts = String(order?.contact || '').split('·');
-  const telephone = contactParts[0]?.trim() || '';
-  const email = contactParts[1]?.trim() || '';
-
-  const dateFormatee = order?.paid_at
-    ? new Date(order.paid_at).toLocaleString('fr-FR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : new Date().toLocaleString('fr-FR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-
-  const receiptData: ReceiptData = {
-    reference: order?.reference || reference,
-    eventName: 'Prévision annuelle 2027',
-    date: dateFormatee,
-    lastName: nomFamille,
-    firstName: prenoms,
-    phone: telephone,
-    email: email,
-    birthdate: order?.birthdate ? String(order.birthdate).slice(0, 10) : undefined,
-    sign: order?.sign_id && order.sign_id !== 'nom_seul' ? order.sign_id : undefined,
-    prestation: 'Prévision annuelle 2027',
-    total: Number(order?.amount || 5000),
-    verifyUrl: order?.verify_code
-  ? `${window.location.origin}/verifier?code=${order.verify_code}`
-  : `${window.location.origin}/suivi?ref=${order?.reference || reference}`,
-    organizer: 'Monsieur Folly Valère TOSSOU',
-    signatureText: 'A votre service...',
-  };
-
   const isPaid = ['paid', 'completed'].includes(order?.status);
-
-  useEffect(() => {
-    if (!isPaid) return;
-    const key = `mpa_intro_seen_${reference}`;
-    if (!sessionStorage.getItem(key)) {
-      sessionStorage.setItem(key, '1');
-      setPhasePostPaiement('intro');
-    }
-  }, [isPaid, reference]);
 
   const orderSpiritualProfile = useMemo(() => {
     return order?.birthdate ? analyserProfilClient(String(order.birthdate).slice(0, 10)) : null;
@@ -777,6 +692,93 @@ function Suivi({ reference }: { reference: string }) {
       .sort((a, b) => ordre(a.doc_type) - ordre(b.doc_type));
   }, [documents]);
 
+  // Une fois le paiement confirmé, l'intro ne doit plus revenir après la fermeture.
+  useEffect(() => {
+    if (isPaid && phasePostPaiement === 'intro') {
+      sessionStorage.setItem(`mpa_intro_seen_${reference}`, '1');
+    }
+  }, [isPaid, phasePostPaiement, reference]);
+
+  async function telechargerDocument(type: string) {
+    try {
+      const r = await fetch(`/api/files?ref=${encodeURIComponent(reference)}&type=${encodeURIComponent(type)}&format=json`, {
+        headers: { Authorization: `Bearer ${jeton}` },
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data?.url) {
+        const win = window.open(data.url, '_blank');
+        if (!win) {
+          window.location.assign(data.url);
+        }
+      } else {
+        alert(data?.error || `Téléchargement en cours de préparation (${r.status}).`);
+      }
+    } catch {
+      alert('Impossible de joindre le serveur pour le téléchargement. Veuillez réessayer.');
+    }
+  }
+
+  // Retours conditionnels : uniquement après la déclaration de tous les hooks.
+  if (loading) {
+    return (
+      <div className="app-container">
+        <div className="step-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
+          <p style={{ fontSize: '1.2rem', color: 'var(--ink)' }}>Vérification du paiement en cours…</p>
+          <p className="form-hint" style={{ marginTop: '8px' }}>Veuillez patienter quelques instants.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (erreur) {
+    return (
+      <div className="app-container">
+        <div className="step-card">
+          <h2 className="step-card-title" style={{ color: 'var(--danger)' }}>Information</h2>
+          <p style={{ margin: '14px 0' }}>{erreur}</p>
+          <a href="/" className="btn btn-secondary">Retour à l'accueil</a>
+        </div>
+      </div>
+    );
+  }
+
+  // Découpage du nom
+  const parts = String(order?.full_name || '').trim().split(/\s+/);
+  const nomFamille = parts[0] || 'TOSSOU';
+  const prenoms = parts.slice(1).join(' ') || '';
+
+  // Extraction contact
+  const contactParts = String(order?.contact || '').split('·');
+  const telephone = contactParts[0]?.trim() || '';
+  const email = contactParts[1]?.trim() || '';
+
+  const dateFormatee = new Date(order?.paid_at ?? Date.now()).toLocaleString('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const receiptData: ReceiptData = {
+    reference: order?.reference || reference,
+    eventName: 'Prévision annuelle 2027',
+    date: dateFormatee,
+    lastName: nomFamille,
+    firstName: prenoms,
+    phone: telephone,
+    email: email,
+    birthdate: order?.birthdate ? String(order.birthdate).slice(0, 10) : undefined,
+    sign: order?.sign_id && order.sign_id !== 'nom_seul' ? order.sign_id : undefined,
+    prestation: 'Prévision annuelle 2027',
+    total: Number(order?.amount || 5000),
+    verifyUrl: order?.verify_code
+      ? `${window.location.origin}/verifier?code=${order.verify_code}`
+      : `${window.location.origin}/suivi?ref=${order?.reference || reference}`,
+    organizer: 'Monsieur Folly Valère TOSSOU',
+    signatureText: 'A votre service...',
+  };
+
   return (
     <div className="app-container">
       {isPaid && phasePostPaiement === 'intro' && (
@@ -789,6 +791,7 @@ function Suivi({ reference }: { reference: string }) {
           signeNom={orderSignLabel}
           medjiNom={orderSpiritualProfile?.signe_medji.nom}
           onClose={() => {
+            sessionStorage.setItem(`mpa_intro_seen_${reference}`, '1');
             setPhasePostPaiement('key_points');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
@@ -943,7 +946,7 @@ function Suivi({ reference }: { reference: string }) {
             </ul>
           </div>
 
-          {/* COMPOSANT REÇU OFFICIEL (Conforme Capture 3) */}
+          {/* COMPOSANT REÇU OFFICIEL */}
           <Receipt d={receiptData} />
 
           {/* CARTE DE RÉVÉLATION SPIRITUELLE & GÉOMANCIE FÂ */}
@@ -973,12 +976,12 @@ function Suivi({ reference }: { reference: string }) {
                   </p>
                 </div>
                 {orderSpiritualProfile.psaume && (
-                <div className="spiritual-box">
-                  <span className="spiritual-box-title">Psaume d'Autorité</span>
-                  <strong>{orderSpiritualProfile.psaume}</strong>
-                  <p className="form-hint">À méditer régulièrement pour activer vos bénédictions en 2027.</p>
-                </div>
-              )}
+                  <div className="spiritual-box">
+                    <span className="spiritual-box-title">Psaume d'Autorité</span>
+                    <strong>{orderSpiritualProfile.psaume}</strong>
+                    <p className="form-hint">À méditer régulièrement pour activer vos bénédictions en 2027.</p>
+                  </div>
+                )}
                 <div className="spiritual-box">
                   <span className="spiritual-box-title">Couleurs &amp; Animal Alliés</span>
                   <strong>{orderSpiritualProfile.couleurs_chance.join(', ') || '–'}</strong>
@@ -1001,7 +1004,6 @@ function Suivi({ reference }: { reference: string }) {
               </div>
             </div>
           )}
-
         </>
       ) : (
         <div className="step-card" style={{ textAlign: 'center' }}>
