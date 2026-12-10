@@ -97,6 +97,27 @@ const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const joindrePhrases = (phrases: string[]) =>
   phrases.map((x) => x.trim()).filter(Boolean).join(' ');
 
+/** Découpe un texte long en blocs d'environ maxLen caractères en respectant les fins de phrases. */
+function scinderTexteLong(texte: string, maxLen = 520): string[] {
+  const propre = texte.trim();
+  if (!propre) return [];
+  if (propre.length <= maxLen) return [propre];
+  const phrases = propre.split(/(?<=[.!?…»])\s+/);
+  const blocs: string[] = [];
+  let courant = '';
+  for (const ph of phrases) {
+    if (!ph.trim()) continue;
+    if (courant && (courant + ' ' + ph).length > maxLen) {
+      blocs.push(courant.trim());
+      courant = ph.trim();
+    } else {
+      courant = courant ? `${courant} ${ph.trim()}` : ph.trim();
+    }
+  }
+  if (courant.trim()) blocs.push(courant.trim());
+  return blocs;
+}
+
 /** Année en double lecture : « 11 (nombre maître), réduit à 2 », ou simplement « 6 ». */
 export function libelleDouble(maitre: number, reduit: number): string {
   return maitre > 9 ? `${maitre} (nombre maître), réduit à ${reduit}` : `${reduit}`;
@@ -184,10 +205,16 @@ function couverture(d: DonneesPDF): string {
 
 function itemsGrandes(g: ContenuCommun['grandes']): Item[] {
   const it: Item[] = [];
-  if (g.paragraphes.length) it.push({ k: 'p', t: joindrePhrases(g.paragraphes) });
+  if (g.paragraphes.length) {
+    for (const bloc of scinderTexteLong(joindrePhrases(g.paragraphes))) {
+      it.push({ k: 'p', t: bloc });
+    }
+  }
   if (g.annee_universelle.length) {
     it.push({ k: 's', t: 'Année universelle 2027' });
-    it.push({ k: 'p', t: joindrePhrases(g.annee_universelle) });
+    for (const bloc of scinderTexteLong(joindrePhrases(g.annee_universelle))) {
+      it.push({ k: 'p', t: bloc });
+    }
   }
   if (g.axes.length) {
     it.push({ k: 's', t: "Axes structurants de l'année" });
