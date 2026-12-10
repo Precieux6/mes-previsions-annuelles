@@ -35,25 +35,25 @@ jobs:
         id: cache-piper
         uses: actions/cache@v4
         with:
-          path: ~/.cache/mpa-piper
-          key: piper-2023.11.14-2-fr_FR-siwis-medium-v2
+          path: /home/runner/.cache/mpa-piper
+          key: piper-v1.2.0-fr_FR-siwis-medium-v2
 
-      - name: Installer Piper TTS et la voix si absent du cache
-        if: steps.cache-piper.outputs.cache-hit != 'true'
+      - name: Installer Piper TTS et la voix si absents
         run: |
           set -euo pipefail
-          DEST="$HOME/.cache/mpa-piper"
-          rm -rf "$DEST"
-          mkdir -p "$DEST/bin" "$DEST/models"
-          curl -fsSL "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz" -o /tmp/piper.tar.gz
-          tar -xzf /tmp/piper.tar.gz -C "$DEST/bin" --strip-components=1
-          rm -f /tmp/piper.tar.gz
-          chmod +x "$DEST/bin/piper"
-          test -x "$DEST/bin/piper"
-          VOIX="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium"
-          curl -fsSL "$VOIX/fr_FR-siwis-medium.onnx" -o "$DEST/models/fr_FR-siwis-medium.onnx"
-          curl -fsSL "$VOIX/fr_FR-siwis-medium.onnx.json" -o "$DEST/models/fr_FR-siwis-medium.onnx.json"
-          test -s "$DEST/models/fr_FR-siwis-medium.onnx"
+          BIN=/home/runner/.cache/mpa-piper/bin/piper
+          MODELE=/home/runner/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx
+          if [ ! -x "$BIN" ] || [ ! -f "$MODELE" ]; then
+            echo "Piper absent ou incomplet : installation."
+            mkdir -p /home/runner/.cache/mpa-piper/bin /home/runner/.cache/mpa-piper/models
+            curl -fsSL https://github.com/rhasspy/piper/releases/download/v1.2.0/piper_linux_x86_64.tar.gz \
+              | tar -xz -C /home/runner/.cache/mpa-piper/bin --strip-components=1
+            chmod +x "$BIN"
+            curl -fsSL https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx -o "$MODELE"
+            curl -fsSL https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json -o "$MODELE.json"
+          fi
+          ls -la /home/runner/.cache/mpa-piper/bin | head -5
+          "$BIN" --help > /dev/null && echo "Piper OK"
 
       - name: Vérifier Chromium sur le runner
         id: chrome
@@ -77,8 +77,9 @@ jobs:
           TEST_SIGNE: ${{ inputs.signe }}
           CHROME_PATH: ${{ steps.chrome.outputs.path }}
           PYTHON_BIN: python3
-          PIPER_BIN: ${{ env.HOME }}/.cache/mpa-piper/bin/piper
-          PIPER_MODEL_PATH: ${{ env.HOME }}/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx
+          PIPER_BIN: /home/runner/.cache/mpa-piper/bin/piper
+          PIPER_MODEL_PATH: /home/runner/.cache/mpa-piper/models/fr_FR-siwis-medium.onnx
+          # SANS_AUDIO: '1'
         run: |
           set -euo pipefail
           npx tsx worker/test-local.ts "$TEST_NOM" "$TEST_DATE" "$TEST_SIGNE"
