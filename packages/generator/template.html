@@ -5,298 +5,533 @@
 <title>Mes prévisions annuelles 2027</title>
 <style>
   @page { size: A4; margin: 0; }
-  * { box-sizing: border-box; }
 
-  body {
-    margin: 0;
-    padding: 0;
-    font-family: "Georgia", "Times New Roman", serif;
-    font-size: 10.2pt;
-    line-height: 1.48;
-    color: #1e242b;
-    background: #ffffff;
+  /* ================================================================
+     UNE SEULE FAMILLE DE POLICE POUR TOUT LE DOCUMENT
+     Pour un rendu strictement identique sur tous les serveurs, ajoutez
+     un fichier de police et décommentez ce bloc (puis placez
+     "Document" en tête de --police) :
+
+     @font-face { font-family: "Document"; font-weight: 400;
+       src: url("file:///chemin/vers/Police-Regular.ttf"); }
+     @font-face { font-weight: 700; font-family: "Document";
+       src: url("file:///chemin/vers/Police-Bold.ttf"); }
+     ================================================================ */
+  :root {
+    --police: Georgia, "Times New Roman", "Liberation Serif", "DejaVu Serif", serif;
+
+    --texte: #222733;
+    --discret: #6b7280;
+    --filet: #e4dcc8;
+
+    /* Palette du thème : surchargée par le thème choisi dans le script de génération */
+    --c1: #2a1a5e;        /* titres */
+    --c2: #5a3cb0;        /* sous-titres */
+    --accent: #c9a13a;    /* filets et repères */
+    --clair: #f6f3fc;     /* fonds légers */
+    --clair2: #ebe4f8;    /* fonds d'encadrés */
+    --couv-a: #170e3b;
+    --couv-b: #3b2889;
+
+    /* Couleurs de domaines : fixes, elles signalent le thème traité */
+    --d-finances: #a97c10;
+    --d-sante: #2b8566;
+    --d-amour: #bd3f74;
+    --d-social: #2878b0;
+    --d-travail: #5546b0;
   }
 
+  html, body { margin: 0; padding: 0; }
+  *, *::before, *::after {
+    box-sizing: border-box;
+    font-family: var(--police);
+  }
+  body {
+    font-size: 10.2pt;
+    line-height: 1.5;
+    color: var(--texte);
+    background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* ---------------- Page ---------------- */
   .page {
+    --fs: 10.2pt;           /* taille de base du texte */
+    --k: 1;                 /* échelle calculée par le script d'ajustement */
     position: relative;
     width: 210mm;
     height: 297mm;
-    padding: 15mm 18mm 20mm 18mm;
-    overflow: hidden;
-    page-break-after: always;
-    background: #ffffff;
-  }
-  .page:last-child { page-break-after: auto; }
-
-  /* --- Couverture --- */
-  .cover {
+    padding: 9mm 17mm 8mm;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    height: 100%;
-    padding: 20mm 16mm;
-    border: 1.5px solid #c59b27;
-    background: linear-gradient(145deg, #16143a 0%, #272363 100%);
-    color: #ffffff;
-    text-align: center;
-  }
-  .cover h2 {
-    margin: 0 0 12px 0;
-    padding: 0;
-    border: none;
-    font-size: 13pt;
-    font-weight: 400;
-    color: #e6c365;
-    text-transform: uppercase;
-    letter-spacing: 3px;
-    text-align: center;
-  }
-  .cover h1 {
-    margin: 0 0 14px 0;
-    font-size: 28pt;
-    line-height: 1.2;
-    color: #ffffff;
-    letter-spacing: 0.6px;
-  }
-  .cover .sous-titre {
-    font-size: 11pt;
-    line-height: 1.5;
-    color: #dbe3f0;
-    margin: 0 auto;
-    max-width: 135mm;
-    text-align: center;
-  }
-  .cover .meta {
-    text-align: left;
-    margin: 0 auto;
-    width: 100%;
-    max-width: 138mm;
-    padding: 16px 20px;
-    border-left: 3px solid #e6c365;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 3px;
-  }
-  .cover .meta p {
-    margin: 7px 0;
-    font-size: 10.8pt;
-    color: #f8fafc;
-    text-align: left;
-  }
-  .cover .meta strong {
-    color: #e6c365;
-  }
-  .cover .pied-couverture {
-    font-size: 9pt;
-    color: #cbd5e1;
-    letter-spacing: 0.5px;
-    text-align: center;
-  }
-
-  /* --- Titres & Corps --- */
-  h2 {
-    margin: 0 0 9px 0;
-    padding-bottom: 4px;
-    font-family: "Helvetica Neue", Arial, sans-serif;
-    font-size: 13.8pt;
-    font-weight: 700;
-    line-height: 1.25;
-    color: #1e1b4b;
-    border-bottom: 1.5px solid #c59b27;
-    text-align: left;
-  }
-  h3 {
-    margin: 9px 0 3px 0;
-    font-family: "Helvetica Neue", Arial, sans-serif;
-    font-size: 10.4pt;
-    font-weight: 700;
-    line-height: 1.28;
-    color: #312e81;
-    text-align: left;
-  }
-  p {
-    margin: 0 0 7px 0;
-    text-align: justify;
-    hyphens: auto;
-  }
-
-  /* --- Encadrés & Listes --- */
-  .encadre {
-    margin: 7px 0 9px 0;
-    padding: 7px 11px;
-    background: #fcfaf4;
-    border-left: 3.5px solid #c59b27;
-    font-size: 9.5pt;
-    line-height: 1.42;
-    text-align: justify;
-  }
-  .ligne {
-    margin: 0 0 3.5px 0;
-    font-size: 9.5pt;
-    line-height: 1.38;
-    text-align: left;
-  }
-
-  /* --- Grille des 72 anges (1 page, 3 colonnes) --- */
-  .grille-anges {
-    column-count: 3;
-    column-gap: 14px;
-    margin-top: 5px;
-  }
-  .grille-anges .ligne {
-    font-size: 8.1pt;
-    line-height: 1.28;
-    margin-bottom: 2.5px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 100% 100%, var(--clair) 0, rgba(255,255,255,0) 42%),
+      #ffffff;
+    break-after: page;
+    page-break-after: always;
     break-inside: avoid;
   }
+  .page:last-child { break-after: auto; page-break-after: auto; }
 
-  /* --- Tableau compact des anges (2 groupes côte à côte) --- */
-  .grille-anges-table {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 4px;
-  }
-  .grille-anges-table table {
-    margin: 0;
-    font-size: 7.7pt;
-  }
-  .grille-anges-table th,
-  .grille-anges-table td {
-    padding: 2.2px 4.5px;
-    line-height: 1.22;
+  /* bandeau supérieur aux couleurs du thème */
+  .page::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3.2mm;
+    background: linear-gradient(90deg, var(--c1), var(--c2) 55%, var(--accent));
   }
 
-  /* --- Page unique fusionnée : Révélation + Profil sacré + Synthèse --- */
-  .page-synthese-unique h3 {
-    margin: 6px 0 2px 0;
-    font-size: 9.6pt;
+  h2 {
+    flex: none;
+    position: relative;
+    margin: 4mm 0 4.5mm;
+    padding-bottom: 2.4mm;
+    font-size: 16.5pt;
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--c1);
+    border-bottom: 1.1pt solid var(--accent);
   }
-  .page-synthese-unique p {
-    margin: 0 0 4.5px 0;
-    font-size: 8.6pt;
-    line-height: 1.34;
+  h2::after {
+    content: "";
+    position: absolute;
+    right: 0; bottom: -4.5px;
+    width: 7px; height: 7px;
+    background: var(--saison, var(--accent));
+    transform: rotate(45deg);
   }
-  .bloc-repères-sacres {
-    margin: 4px 0 6px 0;
-    padding: 5px 8px;
-    background: #fcfaf4;
-    border-left: 3px solid #c59b27;
-    font-size: 8.3pt;
-    line-height: 1.3;
+
+  /* Zone de contenu : tout est en « em » et suit la taille calculée */
+  .contenu {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+    overflow: hidden;
+    font-size: calc(var(--fs) * var(--k));
+    line-height: 1.5;
+    hyphens: auto;
+    -webkit-hyphens: auto;
   }
-  .grille-synthese-domaines {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px 10px;
-    margin-top: 4px;
-  }
-  .carte-synthese-domaine {
-    padding: 4.5px 7px;
-    border: 1px solid #e5dec9;
-    border-radius: 3px;
-    background: #fdfcf9;
-    font-size: 8.2pt;
+  .page.blocs .contenu { justify-content: space-between; }
+
+  .unit, .bloc, .note, .encadre, .conseils, .ciel, .intro { flex: none; }
+
+  .contenu h3 {
+    margin: 0 0 0.3em;
+    padding-left: 0.6em;
+    border-left: 0.28em solid var(--accent);
+    font-size: 1.05em;
     line-height: 1.28;
+    font-weight: 700;
+    color: var(--c2);
   }
-  .carte-synthese-domaine strong {
-    color: #1e1b4b;
+  .contenu h4 {
+    margin: 0 0 0.22em;
+    font-size: 0.98em;
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--c1);
   }
+  .contenu p { margin: 0; text-align: justify; }
+  .contenu p + p { margin-top: 0.45em; }
+  .intro { text-align: left; color: var(--discret); font-style: italic; }
 
-  /* --- Pages mensuelles --- */
-  .grille-mois {
+  /* ---------------- Calendrier (2 colonnes, ordre chronologique) ---------------- */
+  .calendrier { column-count: 2; column-gap: 1.6em; font-size: 0.92em; line-height: 1.4; }
+  .calendrier .evt {
+    break-inside: avoid;
+    margin: 0 0 0.4em;
+    padding-left: 0.65em;
+    border-left: 0.18em solid var(--filet);
+  }
+  .calendrier .evt strong { color: var(--c2); }
+
+  /* ---------------- Cycles ---------------- */
+  .cycle {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 7px 11px;
-    margin-top: 5px;
+    grid-template-columns: 2.5em 1fr;
+    gap: 0.9em;
+    align-items: start;
   }
-  .bloc-domaine {
-    padding: 6px 8px;
-    border: 1px solid #e5dec9;
-    border-radius: 4px;
-    background: #fdfcf9;
+  .cycle-num {
+    display: flex; align-items: center; justify-content: center;
+    width: 2.3em; height: 2.3em;
+    background: var(--clair2);
+    color: var(--c1);
+    font-size: 1.2em;
+    font-weight: 700;
+    border-bottom: 0.18em solid var(--accent);
   }
-  .bloc-domaine h3 {
-    margin: 0 0 2px 0;
-    font-size: 9.5pt;
-    color: #1e1b4b;
-  }
-  .bloc-domaine p {
-    margin: 0;
-    font-size: 8.7pt;
-    line-height: 1.35;
-    text-align: justify;
-  }
-  .conseils-mois {
-    margin-top: 7px;
-    padding: 6px 10px;
-    background: #f4f5fb;
-    border-left: 3.5px solid #312e81;
-    border-radius: 2px;
-  }
-  .conseils-mois h3 {
-    margin: 0 0 3px 0;
-    font-size: 9.5pt;
-    color: #1e1b4b;
-  }
-  .conseil-item {
-    font-size: 8.6pt;
-    line-height: 1.34;
-    margin: 0 0 2px 0;
+  .cycle.actif .cycle-num { background: var(--c1); color: #ffffff; }
+  .cycle.actif h4 { color: var(--c2); }
+  .cycle p { text-align: justify; }
+
+  /* ---------------- Tableaux ---------------- */
+  table { width: 100%; border-collapse: collapse; font-size: 0.88em; line-height: 1.3; }
+  th {
+    padding: 0.42em 0.65em;
+    background: var(--c1);
+    color: #ffffff;
+    font-weight: 700;
     text-align: left;
   }
-
-  /* --- Tableaux astronomiques & numérologiques --- */
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 8.6pt;
-    margin-top: 3px;
-    margin-bottom: 6px;
-  }
-  th, td {
-    padding: 3.5px 6px;
-    border-bottom: 1px solid #e2e8f0;
+  td {
+    padding: 0.36em 0.65em;
+    border-bottom: 0.5pt solid var(--filet);
     text-align: left;
     vertical-align: top;
   }
-  th {
-    background: #1e1b4b;
-    color: #ffffff;
-    font-family: "Helvetica Neue", Arial, sans-serif;
-    font-weight: 600;
-  }
-  tr:nth-child(even) td {
-    background: #f8fafc;
-  }
+  tbody tr:nth-child(even) td { background: var(--clair); }
+  .mvt { white-space: nowrap; }
+  .mvt.retro { color: var(--c2); font-weight: 700; }
+  .t-nombres td.val { font-weight: 700; color: var(--c1); }
+  .t-nombres td, .t-nombres th { padding-top: 0.7em; padding-bottom: 0.7em; }
 
-  /* --- Pied de page --- */
-  .pied {
-    position: absolute;
-    left: 18mm;
-    right: 18mm;
-    bottom: 8mm;
-    padding-top: 4px;
-    border-top: 1px solid #cbd5e1;
-    font-family: "Helvetica Neue", Arial, sans-serif;
-    font-size: 8pt;
-    line-height: 1.35;
-    color: #64748b;
+  .note, .conseils {
+    padding: 0.65em 0.9em;
+    background: var(--clair2);
+    border-left: 0.3em solid var(--c2);
   }
-  .pied-haut {
+  .note h3, .conseils h3 { border: none; padding: 0; margin: 0 0 0.3em; }
+
+  /* ---------------- Page « Anges » ---------------- */
+  .grille-anges {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3.5mm;
+  }
+  .grille-anges table { height: 100%; font-size: 0.85em; }
+  .grille-anges td, .grille-anges th { padding: 0.2em 0.55em; vertical-align: middle; }
+
+  /* ---------------- Révélation / profil sacré / synthèse ---------------- */
+  .reperes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.45em 1em;
+    padding: 0.65em 0.9em;
+    background: var(--clair);
+    border-left: 0.3em solid var(--accent);
+  }
+  .repere { display: flex; flex-direction: column; }
+  .repere.large { grid-column: span 2; }
+  .r-lib { font-size: 0.8em; color: var(--discret); }
+  .r-val { font-weight: 700; color: var(--c1); line-height: 1.25; }
+  .sacre p { font-size: 0.95em; }
+  .sacre p.fa, .sacre p.vigilance { margin-top: 0.5em; }
+
+  /* ---------------- Cartes par domaine ---------------- */
+  .d-finances { --dom: var(--d-finances); }
+  .d-sante    { --dom: var(--d-sante); }
+  .d-amour    { --dom: var(--d-amour); }
+  .d-social   { --dom: var(--d-social); }
+  .d-travail  { --dom: var(--d-travail); }
+  .d-neutre   { --dom: var(--c2); }
+
+  .grille-domaines {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6em 0.9em;
+    align-content: stretch;
+  }
+  .grille-domaines.extensible { flex: 1 1 auto; }
+  .carte {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
+    flex-direction: column;
+    padding: 0.55em 0.8em;
+    background: var(--clair);
+    background: color-mix(in srgb, var(--dom) 7%, #ffffff);
+    border-left: 0.28em solid var(--dom);
   }
-  .pied-bas {
-    margin-top: 1px;
+  .carte.large { grid-column: 1 / -1; }
+  .carte h3 {
+    margin: 0 0 0.25em;
+    padding: 0;
+    border: none;
+    font-size: 1em;
+    color: var(--dom);
+  }
+  .carte p { font-size: 0.9em; line-height: 1.4; }
+
+  /* ---------------- Pages mensuelles ---------------- */
+  .mois { --fs: 10pt; }
+  .ciel { text-align: justify; }
+  .encadre {
+    padding: 0.6em 0.9em;
+    background: var(--clair);
+    border-left: 0.3em solid var(--saison, var(--accent));
+  }
+  .puces { display: flex; gap: 1.8em; margin-top: 0.25em; }
+  .puces b { color: var(--saison, var(--c2)); font-size: 1.1em; }
+
+  .conseil {
+    display: grid;
+    grid-template-columns: 7.4em 1fr;
+    gap: 0.6em;
+    margin: 0 0 0.3em;
+    font-size: 0.9em;
+    line-height: 1.38;
+  }
+  .conseil:last-child { margin-bottom: 0; }
+  .conseil .etiq { font-weight: 700; color: var(--dom, var(--c2)); }
+
+  /* ---------------- Pied de page ---------------- */
+  .pied {
+    flex: none;
+    margin-top: 3mm;
+    padding-top: 1.6mm;
+    border-top: 0.6pt solid var(--filet);
     font-size: 7.6pt;
-    color: #7c8796;
-    text-align: left;
+    line-height: 1.45;
+    color: var(--discret);
   }
+  .pied > div { display: flex; justify-content: space-between; gap: 4mm; }
+  .pied .num { color: var(--c2); font-weight: 700; }
+
+  /* ---------------- Couverture ---------------- */
+  .page.couv {
+    display: block;
+    padding: 0;
+    background: linear-gradient(160deg, var(--couv-a) 0%, var(--couv-b) 100%);
+    color: #ffffff;
+  }
+  .page.couv::before { display: none; }
+  .couv-cadre {
+    position: absolute;
+    top: 9mm; right: 9mm; bottom: 9mm; left: 9mm;
+    border: 0.9pt solid var(--accent);
+  }
+  .couv-cadre::after {
+    content: "";
+    position: absolute;
+    top: 1.6mm; right: 1.6mm; bottom: 1.6mm; left: 1.6mm;
+    border: 0.4pt solid rgba(255, 255, 255, 0.28);
+  }
+  .couv-roue {
+    position: absolute;
+    left: 50%; top: 40mm;
+    width: 160mm; height: 160mm;
+    margin-left: -80mm;
+    color: var(--accent);
+    opacity: 0.34;
+  }
+  .couv-corps {
+    position: absolute;
+    top: 9mm; right: 9mm; bottom: 9mm; left: 9mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 28mm 20mm 16mm;
+    text-align: center;
+  }
+  .couv-edition {
+    display: flex; align-items: center; justify-content: center; gap: 4mm;
+    margin: 0 0 7mm;
+    font-size: 13pt;
+    font-style: italic;
+    color: #ecd28a;
+  }
+  .couv-edition::before, .couv-edition::after {
+    content: "";
+    width: 18mm; height: 0.6pt;
+    background: var(--accent);
+  }
+  .couv h1 {
+    margin: 0 0 6mm;
+    font-size: 35pt;
+    line-height: 1.15;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .couv-sous {
+    max-width: 128mm;
+    margin: 0 auto;
+    font-size: 11.5pt;
+    line-height: 1.5;
+    color: #dbe3f0;
+  }
+  .meta {
+    width: 132mm;
+    margin: 0;
+    padding: 4mm 6mm;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.09);
+    border-left: 1mm solid var(--accent);
+  }
+  .meta-ligne {
+    display: grid;
+    grid-template-columns: 46mm 1fr;
+    gap: 3mm;
+    padding: 1.7mm 0;
+    border-bottom: 0.3pt solid rgba(255, 255, 255, 0.16);
+  }
+  .meta-ligne:last-child { border-bottom: none; }
+  .meta dt { margin: 0; color: #ecd28a; font-size: 10pt; }
+  .meta dd { margin: 0; color: #ffffff; font-size: 10.8pt; font-weight: 700; }
+  .couv-pied { margin: 0; font-size: 9pt; color: #cbd5e1; }
 </style>
+<style id="theme">:root{ {{THEME}} }</style>
 </head>
 <body>
 {{CORPS}}
+
+<script>
+/*
+ * Mise en page mesurée. Appelée par le générateur une fois les polices chargées.
+ *  - section « fluide » (data-flux) : les blocs sont répartis sur ses pages de façon équilibrée,
+ *    avec la plus grande taille de texte qui tienne ; un titre reste toujours avec le bloc qui le suit.
+ *  - pages d'un même groupe (data-groupe) : une même échelle de texte, la plus grande qui convient
+ *    à la page la plus chargée ; les cartes et tableaux s'étirent pour occuper toute la hauteur.
+ * Renvoie un bilan (débordements, pages vides, taux de remplissage).
+ */
+window.ajusterMiseEnPage = function () {
+  var bilan = { debordements: [], vides: [], remplissage: [], echelles: {} };
+  var toutes = Array.prototype.slice.call(document.querySelectorAll('.page'));
+
+  function numero(p) { return toutes.indexOf(p) + 1; }
+  function contenu(p) { return p.querySelector('.contenu'); }
+  function fixer(pages, k) { pages.forEach(function (p) { p.style.setProperty('--k', String(k)); }); }
+  function deborde(p) { var c = contenu(p); return c.scrollHeight > c.clientHeight + 1; }
+
+  // Plus grande échelle k de [kmin, kmax] pour laquelle testeur() renvoie vrai.
+  function plusGrandeEchelle(pages, kmin, kmax, testeur) {
+    function ok(k) { fixer(pages, k); return testeur(); }
+    if (ok(kmax)) return kmax;
+    if (!ok(kmin)) return kmin;
+    var bas = kmin, haut = kmax;
+    for (var i = 0; i < 14; i++) {
+      var mil = (bas + haut) / 2;
+      if (ok(mil)) bas = mil; else haut = mil;
+    }
+    return bas;
+  }
+
+  var flux = {}, groupes = {};
+  toutes.forEach(function (p) {
+    var f = p.getAttribute('data-flux'), g = p.getAttribute('data-groupe');
+    if (f) { (flux[f] = flux[f] || []).push(p); }
+    else if (g) { (groupes[g] = groupes[g] || []).push(p); }
+  });
+
+  /* ---------- Pages d'un même groupe : échelle commune ---------- */
+  Object.keys(groupes).forEach(function (nom) {
+    var pages = groupes[nom];
+    var k = plusGrandeEchelle(pages, 0.65, 1.25, function () {
+      return pages.every(function (p) { return !deborde(p); });
+    });
+    fixer(pages, k);
+    bilan.echelles[nom] = k;
+    pages.forEach(function (p) { if (deborde(p)) bilan.debordements.push(numero(p)); });
+  });
+
+  /* ---------- Sections fluides : répartition équilibrée ---------- */
+  function grouper(src) {
+    var enfants = Array.prototype.slice.call(src.children);
+    var unites = [], titres = [];
+    function fermer(el) {
+      var u = document.createElement('div');
+      u.className = 'unit';
+      titres.forEach(function (t) { u.appendChild(t); });
+      if (el) u.appendChild(el);
+      unites.push(u);
+      titres = [];
+    }
+    enfants.forEach(function (el) {
+      if (/^H[1-6]$/.test(el.tagName)) titres.push(el);   // un titre est collé au bloc suivant
+      else fermer(el);
+    });
+    if (titres.length) fermer(null);
+    src.innerHTML = '';
+    unites.forEach(function (u) { src.appendChild(u); });
+    return unites;
+  }
+
+  Object.keys(flux).forEach(function (id) {
+    var pages = flux[id];
+    var n = pages.length;
+    var source = contenu(pages[0]);
+    var unites = grouper(source);
+
+    function mesurer() {
+      unites.forEach(function (u) { source.appendChild(u); });
+      var gap = parseFloat(getComputedStyle(source).rowGap) || 0;
+      return {
+        cap: source.clientHeight,
+        gap: gap,
+        h: unites.map(function (u) { return u.getBoundingClientRect().height; })
+      };
+    }
+    function sommePage(m, idxs) {
+      return idxs.reduce(function (s, i, j) { return s + m.h[i] + (j ? m.gap : 0); }, 0);
+    }
+    function valide(m, out) {
+      if (out.length > n) return false;
+      return out.every(function (idxs) { return sommePage(m, idxs) <= m.cap + 0.5; });
+    }
+    function glouton(m) {
+      var out = [[]], cur = 0;
+      for (var i = 0; i < m.h.length; i++) {
+        var page = out[out.length - 1];
+        var add = (page.length ? m.gap : 0) + m.h[i];
+        if (page.length && cur + add > m.cap + 0.5) {
+          out.push([]); page = out[out.length - 1]; cur = 0; add = m.h[i];
+        }
+        page.push(i); cur += add;
+      }
+      return out;
+    }
+    function equilibre(m) {
+      var total = sommePage(m, m.h.map(function (_, i) { return i; }));
+      var cible = total / n, out = [[]], cur = 0;
+      for (var i = 0; i < m.h.length; i++) {
+        var page = out[out.length - 1], vide = page.length === 0;
+        var add = (vide ? 0 : m.gap) + m.h[i];
+        var trop = !vide && cur + add > m.cap + 0.5;
+        var milieu = !vide && out.length < n && cur + add / 2 > cible;
+        if (trop || milieu) {
+          if (out.length >= n) return null;
+          out.push([]); page = out[out.length - 1]; cur = 0; add = m.h[i];
+        }
+        page.push(i); cur += add;
+      }
+      return valide(m, out) ? out : null;
+    }
+
+    var k = plusGrandeEchelle(pages, 0.8, 1.2, function () {
+      var m = mesurer();
+      return valide(m, glouton(m));
+    });
+    fixer(pages, k);
+    bilan.echelles[id] = k;
+
+    var m = mesurer();
+    var out = equilibre(m) || glouton(m);
+
+    out.forEach(function (idxs, pi) {
+      var c = contenu(pages[pi]);
+      c.style.rowGap = '';
+      idxs.forEach(function (i) { c.appendChild(unites[i]); });
+      var utilise = sommePage(m, idxs);
+      var reste = m.cap - utilise;
+      if (idxs.length > 1 && reste > 0) {          // répartit le petit reste entre les blocs
+        var extra = Math.min(reste / (idxs.length - 1), m.gap * 1.8);
+        c.style.rowGap = (m.gap + extra) + 'px';
+        utilise += extra * (idxs.length - 1);
+      }
+      bilan.remplissage.push({ page: numero(pages[pi]), taux: m.cap ? utilise / m.cap : 0 });
+    });
+    for (var pi = out.length; pi < n; pi++) bilan.vides.push(numero(pages[pi]));
+    pages.forEach(function (p) { if (deborde(p)) bilan.debordements.push(numero(p)); });
+  });
+
+  return bilan;
+};
+</script>
 </body>
 </html>
