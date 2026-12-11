@@ -1,5 +1,6 @@
 // Section commune « Les archanges et l'action sur le plan matériel ».
-// Source : contenu/2027/archanges.json. Quatre pages, insérées après les anges.
+// Source : contenu/2027/archanges.json. Produit des blocs de contenu : la répartition
+// sur les pages et la taille du texte sont calculées par le navigateur (template.html).
 export interface ArchangeFiche {
   nom: string;
   etymologie: string;
@@ -32,66 +33,71 @@ export interface ContenuArchanges {
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const page = (corps: string) => `<section class="page">${corps}</section>`;
-const pied = (n: number, total: number) =>
-  `<div class="pied">Mes prévisions annuelles 2027 — document confidentiel — page ${n} / ${total}</div>`;
-const paras = (xs: string[]) => xs.map((t) => `<p>${esc(t)}</p>`).join('');
 
-/** Renvoie quatre pages HTML. n : numéro de la première page, total : nombre total de pages du document. */
-export function pagesArchanges(c: ContenuArchanges, n: number, total: number): string[] {
-  // Page 1 : cadre, tableau des archanges et fiches
-  const lignes = c.archanges
-    .map((a) => `<tr><td>${esc(a.nom)}</td><td>${esc(a.jour)}</td><td>${esc(a.couleurs)}</td></tr>`)
-    .join('');
-  const fiches = c.archanges
-    .map(
-      (a) =>
-        `<h3>${esc(a.nom)} · ${esc(a.etymologie)}</h3>` +
-        `<p>${esc(`Attribut : ${a.attribut}. Domaine : ${a.domaine}. Situations : ${a.situation}.`)}</p>`
-    )
-    .join('');
-  const p1 = page(
-    `<h2>${esc(c.titre)}</h2>${paras(c.cadre)}` +
-      `<h3>Repères : archanges de l'action matérielle, par jour</h3>` +
-      `<table><tr><th>Archange</th><th>Jour</th><th>Couleurs</th></tr>${lignes}</table>` +
-      fiches +
-      pied(n, total)
-  );
+/** Un bloc HTML prêt à être inséré dans une section « fluide » (titres h3/h4, paragraphes p, cartes). */
+export interface BlocArchanges { k: 'h' | 's' | 'p' | 'x'; t: string }
 
-  // Page 2 : dispositions, méthode et moments
-  const piliers = c.dispositions.piliers.map((x) => `<h3>${esc(x.titre)}</h3><p>${esc(x.texte)}</p>`).join('');
-  const etapes = c.methode.etapes
-    .map((x, i) => `<p><strong>${i + 1}. ${esc(x.titre)}</strong> : ${esc(x.texte)}</p>`)
-    .join('');
-  const p2 = page(
-    `<h2>${esc(c.dispositions.titre)}</h2>${piliers}` +
-      `<h3>${esc(c.methode.titre)}</h3>${etapes}` +
-      `<h3>${esc(c.moments.titre)}</h3>${paras(c.moments.paragraphes)}` +
-      pied(n + 1, total)
-  );
+/**
+ * Renvoie la liste des blocs de la section archanges, dans l'ordre de lecture.
+ * Le titre de section (h2) est géré par l'appelant ; ici on ne produit que le contenu.
+ * Les titres de sous-partie sont des blocs « h » (repérés et collés au bloc suivant par template.html).
+ */
+export function blocsArchanges(c: ContenuArchanges): BlocArchanges[] {
+  const blocs: BlocArchanges[] = [];
+  const p = (t: string) => blocs.push({ k: 'p', t });
+  const h = (t: string) => blocs.push({ k: 'h', t });
+  const s = (t: string) => blocs.push({ k: 's', t });
+  const x = (t: string) => blocs.push({ k: 'x', t });
 
-  // Page 3 : les cinq dates et les trois premiers cas
-  const casBloc = (x: CasInvocation) =>
-    `<h3>${esc(x.titre)}</h3>` +
-    `<p>${esc(`Archanges : ${x.archanges}. Moment conseillé : ${x.moment}.`)}</p>` +
-    `<div class="conseil"><small>Trame</small>${esc(x.priere)}</div>` +
-    `<p>${esc(x.mise_en_garde)}</p>`;
-  const exemples = c.cinq_dates.exemple
-    .map((t) => `<div class="conseil"><small>Exemple</small>${esc(t)}</div>`)
-    .join('');
-  // Les cas sont répartis 3 + le reste en page 4.
-  const p3 = page(
-    `<h2>${esc(c.cinq_dates.titre)}</h2>${paras(c.cinq_dates.paragraphes)}${exemples}` +
-      `<h2>Cas d'invocation (1/2)</h2>${c.cas.slice(0, 3).map(casBloc).join('')}` +
-      pied(n + 2, total)
-  );
+  // Cadre
+  c.cadre.forEach(p);
 
-  // Page 4 : cas restants et avertissement
-  const p4 = page(
-    `<h2>Cas d'invocation (2/2)</h2>${c.cas.slice(3).map(casBloc).join('')}` +
-      `<h2>Avertissement</h2><p>${esc(c.avertissement)}</p>` +
-      pied(n + 3, total)
-  );
+  // Tableau de repère par jour
+  h("Repères : archanges de l'action matérielle, par jour");
+  x(`<table class="t-archanges"><thead><tr><th>Archange</th><th>Jour</th><th>Couleurs</th></tr></thead><tbody>${
+    c.archanges.map((a) => `<tr><td><strong>${esc(a.nom)}</strong></td><td>${esc(a.jour)}</td><td>${esc(a.couleurs)}</td></tr>`).join('')
+  }</tbody></table>`);
 
-  return [p1, p2, p3, p4];
+  // Fiches
+  for (const a of c.archanges) {
+    s(`${a.nom} · ${a.etymologie}`);
+    p(`Attribut : ${a.attribut}. Domaine : ${a.domaine}. Situations : ${a.situation}.`);
+  }
+
+  // Dispositions
+  h(c.dispositions.titre);
+  for (const pil of c.dispositions.piliers) {
+    s(pil.titre);
+    p(pil.texte);
+  }
+
+  // Méthode en quatre temps
+  h(c.methode.titre);
+  c.methode.etapes.forEach((e, i) => {
+    x(`<p><strong>${i + 1}. ${esc(e.titre)}</strong> : ${esc(e.texte)}</p>`);
+  });
+
+  // Moments
+  h(c.moments.titre);
+  c.moments.paragraphes.forEach(p);
+
+  // Cinq dates de l'ange gardien
+  h(c.cinq_dates.titre);
+  c.cinq_dates.paragraphes.forEach(p);
+  c.cinq_dates.exemple.forEach((t) =>
+    x(`<div class="conseil"><span class="etiq">Exemple</span><span>${esc(t)}</span></div>`));
+
+  // Cas d'invocation
+  for (const cas of c.cas) {
+    s(cas.titre);
+    p(`Archanges : ${cas.archanges}. Moment conseillé : ${cas.moment}.`);
+    x(`<div class="conseil trame"><span class="etiq">Trame</span><span>${esc(cas.priere)}</span></div>`);
+    p(cas.mise_en_garde);
+  }
+
+  // Avertissement
+  h('Avertissement');
+  p(c.avertissement);
+
+  return blocs;
 }
