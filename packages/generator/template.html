@@ -14,7 +14,7 @@
 
      @font-face { font-family: "Document"; font-weight: 400;
        src: url("file:///chemin/vers/Police-Regular.ttf"); }
-     @font-face { font-weight: 700; font-family: "Document";
+     @font-face { font-family: "Document"; font-weight: 700;
        src: url("file:///chemin/vers/Police-Bold.ttf"); }
      ================================================================ */
   :root {
@@ -25,11 +25,11 @@
     --filet: #e4dcc8;
 
     /* Palette du thème : surchargée par le thème choisi dans le script de génération */
-    --c1: #2a1a5e;        /* titres */
-    --c2: #5a3cb0;        /* sous-titres */
-    --accent: #c9a13a;    /* filets et repères */
-    --clair: #f6f3fc;     /* fonds légers */
-    --clair2: #ebe4f8;    /* fonds d'encadrés */
+    --c1: #2a1a5e;
+    --c2: #5a3cb0;
+    --accent: #c9a13a;
+    --clair: #f6f3fc;
+    --clair2: #ebe4f8;
     --couv-a: #170e3b;
     --couv-b: #3b2889;
 
@@ -279,6 +279,9 @@
   }
   .conseil:last-child { margin-bottom: 0; }
   .conseil .etiq { font-weight: 700; color: var(--dom, var(--c2)); }
+  /* Trame d'invocation : texte pleine largeur, lisible */
+  .conseil.trame { grid-template-columns: 1fr; }
+  .conseil.trame .etiq { display: block; margin-bottom: 0.15em; }
 
   /* ---------------- Pied de page ---------------- */
   .pied {
